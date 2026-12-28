@@ -79,7 +79,7 @@ button:active{transform:translateY(1px)}button.sel{background:#eeca11;color:#111
 <div class="row"><button id="applyBtn">APPLY CODE</button></div>
 <div id="wifiState" style="font-size:12px;color:#cfe3ff;margin-top:6px">Offline bots ready. Wi-Fi uses a manual code exchange.</div>
 <label style="display:block;margin-top:10px">CONTROLS</label>
-<div style="font-size:13px;line-height:1.45">Left stick: move, push up to fly, down to crouch.<br>Right stick: aim, push far to fire.<br>Buttons: grenade, melee, zoom, reload, swap.<br>Pick up armor vests and shields to absorb damage.</div>
+<div style="font-size:13px;line-height:1.45">Left stick: move (analog), push up to jet-fly (fuel refills fast on ground), down to crouch.<br>Right stick: aim 360, push far to fire. Grenades bounce off walls - bank them around corners!<br>Buttons: grenade, melee, zoom, reload, swap.<br>Pick up armor vests and shields to absorb damage.</div>
 </div></div>
 <div class="row" style="justify-content:space-between;align-items:center;margin-top:8px">
 <span><button id="howBtn">HOW TO PLAY</button> <label>BUTTON SIZE <input id="btnSize" type="range" min="70" max="140" value="100" style="width:90px"></label> <label>OPACITY <input id="btnOpacity" type="range" min="35" max="100" value="100" style="width:90px"></label></span><button class="big" id="playBtn">PLAY</button>
@@ -148,8 +148,8 @@ addEventListener('pointermove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
 addEventListener('pointerup',()=>mouse.down=false);
 function msg(t){document.getElementById('msg').textContent=t;if(t)setTimeout(()=>{if(document.getElementById('msg').textContent==t)document.getElementById('msg').textContent=''},1800)}
 function feed(t,color){let f=document.getElementById('feed'),d=document.createElement('div');d.textContent=t;d.style.color=color||'#fff';f.prepend(d);while(f.children.length>5)f.lastChild.remove();setTimeout(()=>d.remove(),4200)}
-function newWeapon(k){let w=WEAPONS[k];return{key:k,ammo:w.mag,last:0,reloading:0}}
-function makePlayer(name,x,y,color,team,isBot,fi){return{name,x,y,vx:0,vy:0,w:34,h:58,hp:100,armor:25,fuel:100,team:team||0,isBot:!!isBot,color,fi:fi??4,face:1,aim:0,onGround:false,crouch:false,dead:0,kills:0,deaths:0,weapons:[newWeapon(Math.random()<.5?'pistol':'pistol2'),newWeapon(Math.random()<.5?'smg':'pistol')],slot:0,grenades:3,gtype:0,stun:0,meleeAt:0,spawnProt:2,walk:0,aiT:0,tx:x,ty:y,flag:null}}
+function newWeapon(k){let w=WEAPONS[k];return{key:k,ammo:w.mag,last:-9999,reloading:0}}
+function makePlayer(name,x,y,color,team,isBot,fi){return{name,x,y,vx:0,vy:0,w:34,h:58,hp:100,armor:25,fuel:100,team:team||0,isBot:!!isBot,color,fi:fi??4,face:1,aim:0,onGround:false,crouch:false,dead:0,kills:0,deaths:0,weapons:[newWeapon(Math.random()<.5?'pistol':'pistol2'),newWeapon(Math.random()<.5?'smg':'pistol')],slot:0,grenades:3,gtype:0,stun:0,meleeAt:0,spawnProt:2,walk:0,bloom:0,jetOn:false,land:0,wasGround:false,fireHeld:false,coyote:0,aiT:0,tx:x,ty:y,flag:null}}
 function cur(p){return p.weapons[p.slot]}
 const GUNLEN={pistol:34,pistol2:36,smg:48,rifle:62,shotgun:58,sniper:78,rocket:66,laser:56,flame:52,dual:40,minigun:64,crossbow:58};
 function shoulder(p){return{x:p.x+p.face*8,y:p.y-(p.crouch?50:60)}}
@@ -177,7 +177,7 @@ function swapWeapon(p){p.slot=1-p.slot;if(p==game.player){updateSlots();beep(520
 function startReload(p){let w=cur(p),def=WEAPONS[w.key];if(w.ammo<def.mag&&!w.reloading){w.reloading=def.reload/1000;if(p==game.player)msg('RELOADING')}}
 function cycleGrenade(p){p.gtype=(p.gtype+1)%GRENADES.length;if(p==game.player)msg('GRENADE: '+GRENADES[p.gtype].toUpperCase())}
 function throwGrenade(p){if(!game||p.dead||p.grenades<=0){if(p==game.player)msg('NO GRENADES - TAP G / PICK UP');return}
- p.grenades--;p.throwAt=performance.now();let a=p.aim;game.grenades.push({x:p.x+Math.cos(a)*30,y:p.y-20+Math.sin(a)*30,vx:Math.cos(a)*560+p.vx*.4,vy:Math.sin(a)*560-180,type:GRENADES[p.gtype],owner:p,t:1.6,stick:false});
+ p.grenades--;p.throwAt=performance.now();let a=p.aim;game.grenades.push({x:p.x+Math.cos(a)*32,y:p.y-24+Math.sin(a)*32,vx:Math.cos(a)*620+p.vx*.85,vy:Math.sin(a)*620-160+p.vy*.35,type:GRENADES[p.gtype],owner:p,t:1.8,stick:false,rot:0,vr:rand(-9,9),r:10});
  beep(300,.07,'square',.04);if(p==game.player)updateSlots()}
 let grenadeHold=null;
 document.getElementById('btnGrenade').addEventListener('pointerdown',()=>{grenadeHold=setTimeout(()=>game&&cycleGrenade(game.player),450)});
@@ -186,8 +186,11 @@ function melee(p){let now=performance.now();if(p.dead||now-p.meleeAt<450)return;
  game.players.forEach(q=>{if(q!=p&&!q.dead&&dist(p,q)<72&&(game.mode!='tdm'&&game.mode!='ctf'||q.team!=p.team))damage(q,34,p,'MELEE')})}
 function shoot(p){let w=cur(p),def=WEAPONS[w.key],now=performance.now();if(p.dead||w.reloading||now-w.last<def.rate)return;
  if(w.ammo<=0){startReload(p);return}w.last=now;w.ammo--;
- for(let i=0;i<def.pellets;i++){let a=p.aim+rand(-def.spread,def.spread);let mz=muzzle(p);game.bullets.push({x:mz.x,y:mz.y,vx:Math.cos(a)*def.speed,vy:Math.sin(a)*def.speed,owner:p,dmg:def.dmg,color:def.color,boom:def.boom||0,life:def.life||1.6,key:w.key})}
- p.vx-=Math.cos(p.aim)*def.kick*7;p.recoil=1;game.flashes.push({x:mz.x,y:mz.y,a:p.aim,life:.07});game.shells.push({x:shoulder(p).x,y:shoulder(p).y,vx:-Math.cos(p.aim)*70+rand(-30,30),vy:-190,life:.7});spawnParts(mz.x,mz.y,5,'#ffe970',190,.16);
+ let mz=muzzle(p),sp=def.spread+(p.bloom||0)*.012+(p.onGround?0:.012);
+ for(let i=0;i<def.pellets;i++){let a=p.aim+rand(-sp,sp);game.bullets.push({x:mz.x,y:mz.y,vx:Math.cos(a)*def.speed+p.vx*.25,vy:Math.sin(a)*def.speed+p.vy*.15,owner:p,dmg:def.dmg,color:def.color,boom:def.boom||0,life:def.life||1.6,key:w.key,grav:w.key=='rocket'?260:w.key=='flame'?-120:w.key=='crossbow'?420:w.key=='sniper'?90:150,bounce:w.key=='laser'?1:0})}
+ p.bloom=Math.min(6,(p.bloom||0)+def.kick*.9);
+ let kickMul=p.onGround?7:13;p.vx-=Math.cos(p.aim)*def.kick*kickMul;if(!p.onGround)p.vy-=Math.sin(p.aim)*def.kick*9;p.recoil=1;
+ if(p==game.player){game.kickX=(game.kickX||0)-Math.cos(p.aim)*def.kick*2.2;game.kickY=(game.kickY||0)-Math.sin(p.aim)*def.kick*2.2}game.flashes.push({x:mz.x,y:mz.y,a:p.aim,life:.07});game.shells.push({x:shoulder(p).x,y:shoulder(p).y,vx:-Math.cos(p.aim)*70+rand(-30,30),vy:-190,life:.7});spawnParts(mz.x,mz.y,5,'#ffe970',190,.16);
  if(p==game.player||dist(p,game.player)<700)beep(def.key=='laser'?1200:def.boom?120:220,.05,def.key=='laser'?'sine':'square',.035);
  if(p==game.player){updateSlots();if(remotePeer)sendNet({t:'shot',x:p.x,y:p.y,aim:p.aim,key:w.key})}}
 function spawnParts(x,y,n,color,sp,life){for(let i=0;i<n;i++)game.parts.push({x,y,vx:rand(-sp,sp),vy:rand(-sp,sp),life:rand(life*.4,life),max:life,color,r:rand(2,6)})}
@@ -212,17 +215,41 @@ function collide(p,dt){p.onGround=false;let hh=p.crouch?38:58;
    if(p.vy>=0&&p.y<=q.y+8&&p.y+p.vy*dt>=q.y-2){p.y=q.y;p.vy=0;p.onGround=true}
    else if(p.vy<0&&p.y-hh>=q.y+q.h-8&&p.y-hh+p.vy*dt<=q.y+q.h){p.y=q.y+q.h+hh;p.vy=0}}}
  p.x=clamp(p.x,40,2560);p.y=Math.min(p.y,1038);if(p.y>=1038){p.y=1038;p.vy=0;p.onGround=true}}
-function controlPlayer(p,dt){let mx=stickL.x;if(keys['a']||keys['arrowleft'])mx=-1;if(keys['d']||keys['arrowright'])mx=1;
- let fly=stickL.y<-.35||keys['w']||keys['arrowup'];p.crouch=stickL.y>.55||keys['s']||keys['arrowdown'];
- moveEntity(p,mx,fly,dt);
- if(Math.hypot(stickR.x,stickR.y)>.12){p.aim=Math.atan2(stickR.y,stickR.x);if(Math.hypot(stickR.x,stickR.y)>.55)shoot(p)}
- else if(mouse.down){let wx=game.cam.x+mouse.x/game.zoom,wy=game.cam.y+mouse.y/game.zoom;let sh=shoulder(p);p.aim=Math.atan2(wy-sh.y,wx-sh.x);shoot(p)}
+function angLerp(a,b,t){let d=((b-a+Math.PI*3)%(Math.PI*2))-Math.PI;return a+d*Math.min(1,t)}
+function controlPlayer(p,dt){let mx=Math.abs(stickL.x)<.14?0:stickL.x;if(keys['a']||keys['arrowleft'])mx=-1;if(keys['d']||keys['arrowright'])mx=1;
+ let flyAmt=stickL.y<-.3?Math.min(1,(-stickL.y-.3)/.7):0;if(keys['w']||keys['arrowup'])flyAmt=1;
+ p.crouch=stickL.y>.55||keys['s']||keys['arrowdown'];
+ moveEntity(p,mx,flyAmt,dt);
+ let rm=Math.hypot(stickR.x,stickR.y);
+ if(rm>.18){let target=Math.atan2(stickR.y,stickR.x);
+  // slight aim assist (Jet Arena style): nudge toward nearest foe within 7 degrees
+  let best=null,bd=.13;game.players.forEach(q=>{if(q!=p&&!q.dead){let qa=Math.atan2((q.y-28)-p.y,q.x-p.x),dd=Math.abs(((qa-target+Math.PI*3)%(Math.PI*2))-Math.PI);if(dd<bd&&dist(p,q)<950){bd=dd;best=qa}}});
+  if(best!==null)target=angLerp(target,best,.45);
+  p.aim=angLerp(p.aim,target,dt*22);
+  if(p.fireHeld?rm>.42:rm>.62)p.fireHeld=true;else p.fireHeld=false;
+  if(p.fireHeld)shoot(p)}
+ else{p.fireHeld=false;if(mouse.down){let wx=game.cam.x+mouse.x/game.zoom,wy=game.cam.y+mouse.y/game.zoom;let sh=shoulder(p);p.aim=angLerp(p.aim,Math.atan2(wy-sh.y,wx-sh.x),dt*30);shoot(p)}}
  p.face=Math.cos(p.aim)>=0?1:-1}
-function moveEntity(p,mx,fly,dt){if(p.stun>0){p.stun-=dt;mx=0;fly=false}
- let speed=p.crouch?150:330;p.vx+=((mx*speed)-p.vx)*Math.min(1,dt*10);
- if(fly&&p.fuel>0){p.vy-=2600*dt;p.fuel=Math.max(0,p.fuel-34*dt);spawnParts(p.x-p.face*8,p.y+4,1,'#ffb347',90,.25);if(Math.random()<.25)beep(90,.04,'sawtooth',.015)}
- else p.fuel=Math.min(100,p.fuel+(p.onGround?26:13)*dt);
- p.vy+=1500*dt;p.vy=clamp(p.vy,-520,900);p.x+=p.vx*dt;p.y+=p.vy*dt;collide(p,dt);p.walk+=Math.abs(p.vx)*dt*.055}
+function moveEntity(p,mx,fly,dt){if(p.stun>0){p.stun-=dt;mx=0;fly=0}
+ let flyAmt=typeof fly=='number'?fly:(fly?1:0);
+ let speed=p.crouch?160:345;
+ // Soldat-style: snappy ground friction, momentum preserved in air
+ if(p.onGround){let target=mx*speed,acc=mx?2600:3200;p.vx+=clamp(target-p.vx,-acc*dt,acc*dt)}
+ else{p.vx+=mx*1150*dt;p.vx*=Math.pow(.35,dt);p.vx=clamp(p.vx,-560,560)}
+ // jet boots: proportional thrust, fuel drains with thrust, refills fast on ground / slow in air
+ p.jetOn=false;
+ if(flyAmt>0&&p.fuel>0&&!p.crouch){if(p.onGround&&p.vy>=0)p.vy=-240; // hop into flight
+  p.vy-=(2350*flyAmt+650)*dt;p.vx+=mx*420*flyAmt*dt;p.fuel=Math.max(0,p.fuel-(16+30*flyAmt)*dt);p.jetOn=true;
+  spawnParts(p.x-p.face*10,p.y+2,2,'#ffb347',120,.28);spawnParts(p.x-p.face*10,p.y+8,1,'#e5e7eb',60,.45);
+  if(Math.random()<.3)beep(80+flyAmt*40,.04,'sawtooth',.012)}
+ else p.fuel=Math.min(100,p.fuel+(p.onGround?58:8)*dt);
+ p.vy+=1550*dt;p.vy=clamp(p.vy,-560,940);
+ let prevVy=p.vy,wasGround=p.onGround;
+ p.x+=p.vx*dt;p.y+=p.vy*dt;collide(p,dt);
+ if(!wasGround&&p.onGround&&prevVy>260){p.land=Math.min(1,prevVy/900);spawnParts(p.x,p.y,10,'#d6c9a8',170,.4);if(p==game.player)game.shake=Math.max(game.shake,2.5)}
+ p.land=Math.max(0,(p.land||0)-dt*5);p.bloom=Math.max(0,(p.bloom||0)-dt*7);
+ if(p.onGround&&Math.abs(p.vx)>60&&Math.random()<dt*7)spawnParts(p.x-Math.sign(p.vx)*14,p.y-2,1,'#e7ddc4',55,.35);
+ p.walk+=Math.abs(p.vx)*dt*.06}
 function botAI(p,dt){p.aiT-=dt;let teamMode=game.mode=='tdm'||game.mode=='ctf';
  let foes=game.players.filter(q=>q!=p&&!q.dead&&(!teamMode||q.team!=p.team));
  let target=foes.sort((a,b)=>dist(p,a)-dist(p,b))[0];
@@ -258,19 +285,32 @@ function update(dt){if(!game||game.paused||game.over)return;game.left-=dt;if(gam
      else if(p.team==f.team&&f.x!=f.homeX){f.x=f.homeX;f.y=f.homeY;feed('FLAG RETURNED','#69f06e')}}})}
   let own=game.flags[f.team];game.players.forEach(p=>{if(p.flag&&p.flag.team!=p.team&&Math.hypot(p.x-own.homeX,p.y-own.homeY)<80){game.score[p.team]++;feed(p.name+' CAPTURED THE FLAG!','#69f06e');let cf=p.flag;p.flag=null;cf.carrier=null;cf.x=cf.homeX;cf.y=cf.homeY;if(game.score[p.team]>=3)finishByScore()}})});
  // bullets
- game.bullets=game.bullets.filter(b=>{b.life-=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.key=='rocket')spawnParts(b.x,b.y,1,'#bbb',50,.4);
-  for(let q of game.plats)if(b.x>q.x&&b.x<q.x+q.w&&b.y>q.y&&b.y<q.y+q.h){if(b.boom)explode(b.x,b.y,b.boom,b.dmg,b.owner,'frag');return false}
+ game.bullets=game.bullets.filter(b=>{b.life-=dt;b.vy+=(b.grav||0)*dt;let drag=Math.pow(.55,dt);b.vx*=drag;if(b.key=='rocket'){b.vx*=Math.pow(1.25,dt);spawnParts(b.x,b.y,1,'#bbb',50,.4)}b.x+=b.vx*dt;b.y+=b.vy*dt;
+  for(let q of game.plats)if(b.x>q.x&&b.x<q.x+q.w&&b.y>q.y&&b.y<q.y+q.h){
+    if(b.bounce>0){b.bounce--;let dl=b.x-q.x,dr=q.x+q.w-b.x,dtp=b.y-q.y,db=q.y+q.h-b.y,mn=Math.min(dl,dr,dtp,db);
+      if(mn==dtp){b.y=q.y-1;b.vy=-Math.abs(b.vy)}else if(mn==db){b.y=q.y+q.h+1;b.vy=Math.abs(b.vy)}
+      else if(mn==dl){b.x=q.x-1;b.vx=-Math.abs(b.vx)}else{b.x=q.x+q.w+1;b.vx=Math.abs(b.vx)}
+      spawnParts(b.x,b.y,6,'#ff3df2',200,.25);continue}
+    spawnParts(b.x,b.y,5,'#fde68a',210,.28);if(b.boom)explode(b.x,b.y,b.boom,b.dmg,b.owner,'frag');return false}
   for(let p of game.players){if(p!=b.owner&&!p.dead&&Math.abs(b.x-p.x)<22&&b.y>p.y-(p.crouch?42:62)&&b.y<p.y+4){
     let head=b.y<p.y-46;damage(p,b.dmg*(head?1.7:1),b.owner,b.key.toUpperCase());if(b.boom)explode(b.x,b.y,b.boom,b.dmg*.7,b.owner,'frag');return false}}
   return b.life>0&&b.x>-100&&b.x<2700&&b.y>-200&&b.y<1200});
- game.grenades=game.grenades.filter(g=>{if(!g.stick){g.vy+=1300*dt;g.x+=g.vx*dt;g.y+=g.vy*dt;
-   for(let q of game.plats)if(g.x>q.x&&g.x<q.x+q.w&&g.y>q.y&&g.y<q.y+q.h){if(g.type=='sticky'){g.stick=true;g.y=q.y}else{g.y=q.y;g.vy*=-.45;g.vx*=.65}}
+ game.grenades=game.grenades.filter(g=>{if(!g.stick){g.vy+=1420*dt;g.x+=g.vx*dt;g.y+=g.vy*dt;g.rot=(g.rot||0)+(g.vr||0)*dt;
+   if(g.x<30){g.x=30;g.vx=Math.abs(g.vx)*.55}if(g.x>2570){g.x=2570;g.vx=-Math.abs(g.vx)*.55}
+   for(let q of game.plats){let r=g.r||10;
+     if(g.x+r>q.x&&g.x-r<q.x+q.w&&g.y+r>q.y&&g.y-r<q.y+q.h){
+       if(g.type=='sticky'){g.stick=true;break}
+       let dl=(g.x+r)-q.x,dr=(q.x+q.w)-(g.x-r),dtp=(g.y+r)-q.y,db=(q.y+q.h)-(g.y-r),mn=Math.min(dl,dr,dtp,db);
+       if(mn==dtp){g.y=q.y-r;if(Math.abs(g.vy)>90){g.vy*=-.52;beep(240,.03,'square',.015)}else g.vy=0;g.vx*=Math.pow(.12,dt);g.vr=g.vx/14}
+       else if(mn==db){g.y=q.y+q.h+r;g.vy=Math.abs(g.vy)*.5}
+       else if(mn==dl){g.x=q.x-r;g.vx=-Math.abs(g.vx)*.55;g.vr*=-.7}
+       else{g.x=q.x+q.w+r;g.vx=Math.abs(g.vx)*.55;g.vr*=-.7}}}
    if(g.type=='sticky')for(let p of game.players)if(p!=g.owner&&Math.hypot(p.x-g.x,p.y-g.y)<36)g.stick=true}
   g.t-=dt;if(g.t<=0){if(g.type=='frag'||g.type=='sticky')explode(g.x,g.y,120,95,g.owner,'frag');else explode(g.x,g.y,105,g.type=='gas'?42:0,g.owner,g.type);return false}return true});
  game.clouds=game.clouds.filter(c=>{c.life-=dt;if(c.type=='gas')game.players.forEach(p=>{if(!p.dead&&Math.hypot(p.x-c.x,p.y-c.y)<c.r)damage(p,14*dt,c.owner,'GAS')});return c.life>0});
  game.pickups.forEach(pk=>pk.t=Math.max(0,pk.t-dt));
  game.parts=game.parts.filter(p=>{p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;return p.life>0});game.shells=game.shells.filter(sh=>{sh.life-=dt;sh.x+=sh.vx*dt;sh.y+=sh.vy*dt;sh.vy+=900*dt;return sh.life>0});game.flashes=game.flashes.filter(f=>{f.life-=dt;return f.life>0});game.players.forEach(p=>p.recoil=Math.max(0,(p.recoil||0)-dt*9));
- let p=game.player;game.cam.x=clamp(p.x-W/(2*game.zoom),0,Math.max(0,2600-W/game.zoom));game.cam.y=clamp(p.y-H/(2*game.zoom),0,Math.max(0,1200-H/game.zoom));
+ let p=game.player;game.kickX=(game.kickX||0)*Math.pow(.001,dt);game.kickY=(game.kickY||0)*Math.pow(.001,dt);let lookX=Math.cos(p.aim)*70,lookY=Math.sin(p.aim)*36;let tx=clamp(p.x+lookX-W/(2*game.zoom),0,Math.max(0,2600-W/game.zoom)),ty=clamp(p.y+lookY-H/(2*game.zoom),0,Math.max(0,1200-H/game.zoom));game.cam.x+=(tx-game.cam.x)*Math.min(1,dt*7);game.cam.y+=(ty-game.cam.y)*Math.min(1,dt*7);
  game.shake=Math.max(0,game.shake-dt*28);
  document.getElementById('hpFill').style.width=p.hp+'%';document.getElementById('armorFill').style.width=p.armor+'%';document.getElementById('fuelFill').style.width=p.fuel+'%';document.getElementById('btnGrenade').innerHTML='💣 '+p.grenades+'<br>'+GRENADES[p.gtype].toUpperCase();
  let mm=Math.floor(game.left/60),ss=String(Math.floor(game.left%60)).padStart(2,'0');
@@ -309,11 +349,11 @@ function drawSoldier(p){
  if(AI_SOLDIER.complete&&AI_SOLDIER.naturalWidth){
   let frame=0;const now=performance.now();
   if(now-p.meleeAt<260)frame=6;else if(p.throwAt&&now-p.throwAt<320)frame=5;
-  else if(p.crouch)frame=4;else if(!p.onGround&&p.fuel>0&&p.vy<80)frame=3;
+  else if(p.crouch)frame=4;else if(p.jetOn)frame=3;
   else if(!p.onGround)frame=7;else if(Math.abs(p.vx)>45)frame=(Math.floor(p.walk*2)%2)?1:2;
   let col=frame%4,row=Math.floor(frame/4),sw=AI_SOLDIER.naturalWidth/4;
   let sy=(row?850:150)/1600*AI_SOLDIER.naturalHeight,sh=620/1600*AI_SOLDIER.naturalHeight;
-  ctx.save();ctx.translate(p.x,p.y+3);ctx.scale(p.face,1);
+  ctx.save();ctx.translate(p.x,p.y+3);let sq=1-(p.land||0)*.16;ctx.scale(p.face*(1+(p.land||0)*.10),sq);
   let teamMode=game.mode=='tdm'||game.mode=='ctf';
   if(teamMode)ctx.filter=p.team?'hue-rotate(-55deg) saturate(1.4)':'hue-rotate(25deg)';
   else if(p.fi!=fighter)ctx.filter='hue-rotate('+(p.fi*38)+'deg)';
@@ -328,7 +368,7 @@ function drawSoldier(p){
 function drawSoldierCode(p){let x=p.x,y=p.y;ctx.save();ctx.translate(x,y);
  // shadow/name handled outside; jetpack
  ctx.fillStyle='#39424e';rr(-p.face*20,-52,15,34,5);ctx.fill();ctx.fillStyle='#eeca11';ctx.fillRect(-p.face*20,-52,15,6);
- if(!p.onGround&&p.fuel>0&&!p.dead){ctx.fillStyle='#ff8c1a';ctx.beginPath();ctx.moveTo(-p.face*18,-16);ctx.lineTo(-p.face*8,-16);ctx.lineTo(-p.face*13,8+Math.random()*16);ctx.fill()}
+ if(p.jetOn&&!p.dead){ctx.fillStyle='#ff8c1a';ctx.beginPath();ctx.moveTo(-p.face*18,-16);ctx.lineTo(-p.face*8,-16);ctx.lineTo(-p.face*13,8+Math.random()*16);ctx.fill()}
  let crouch=p.crouch?14:0,swing=p.onGround?Math.sin(p.walk)*12:6;
  ctx.lineCap='round';
  // legs
@@ -358,11 +398,11 @@ function draw(){ctx.clearRect(0,0,W,H);if(!game){let g=ctx.createLinearGradient(
  let m=MAPS[game.map],g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,m.sky[0]);g.addColorStop(1,m.sky[1]);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
  if(AI_MAPS.complete&&AI_MAPS.naturalWidth){let ph=AI_MAPS.naturalHeight/3,bw=W*1.35,bh=bw*(ph/AI_MAPS.naturalWidth);ctx.drawImage(AI_MAPS,0,game.map*ph,AI_MAPS.naturalWidth,ph,-game.cam.x*.06,Math.max(0,H-bh),bw,Math.max(bh,H))}
  else if(AI_BG.complete&&AI_BG.naturalWidth){let bw=W*1.25,bh=bw*AI_BG.naturalHeight/AI_BG.naturalWidth;ctx.drawImage(AI_BG,-game.cam.x*.08,Math.max(0,H-bh),bw,Math.max(bh,H))}
- ctx.save();let shx=rand(-game.shake,game.shake),shy=rand(-game.shake,game.shake);ctx.translate(shx,shy);ctx.scale(game.zoom,game.zoom);ctx.translate(-game.cam.x,-game.cam.y);
+ ctx.save();let shx=rand(-game.shake,game.shake),shy=rand(-game.shake,game.shake);ctx.translate(shx+(game.kickX||0),shy+(game.kickY||0));ctx.scale(game.zoom,game.zoom);ctx.translate(-game.cam.x,-game.cam.y);
  // craters
  game.craters.forEach(c=>{ctx.fillStyle='#2b2119';ctx.beginPath();ctx.ellipse(c.x,c.y,c.r,c.r*.28,0,0,7);ctx.fill()});
  // platforms / buildings / trees
- game.plats.forEach((q,i)=>{ctx.fillStyle=i==0?m.ground:m.plat;rr(q.x,q.y,q.w,q.h,8);ctx.fill();ctx.fillStyle=m.top;ctx.fillRect(q.x,q.y,q.w,9);
+ game.plats.forEach((q,i)=>{ctx.fillStyle='#00000026';rr(q.x+5,q.y+8,q.w,q.h,9);ctx.fill();ctx.fillStyle=i==0?m.ground:m.plat;rr(q.x,q.y,q.w,q.h,8);ctx.fill();ctx.strokeStyle='#1f2937';ctx.lineWidth=3.5;ctx.stroke();ctx.fillStyle=m.top;ctx.fillRect(q.x+2,q.y+2,q.w-4,8);ctx.fillStyle='#ffffff88';ctx.fillRect(q.x+2,q.y+2,q.w-4,3);
   ctx.fillStyle='#00000022';for(let x=q.x+18;x<q.x+q.w-10;x+=54)ctx.fillRect(x,q.y+14,26,5);
   if(game.map==1&&i>0){ctx.fillStyle='#ffe970';for(let x=q.x+24;x<q.x+q.w-20;x+=64)ctx.fillRect(x,q.y+16,18,12)}
   if(i%3==0&&i>0){let tx=q.x+36;ctx.fillStyle='#5b3a22';ctx.fillRect(tx,q.y-42,10,42);ctx.fillStyle=game.map==0?'#e0f2fe':game.map==1?'#2f7a35':'#65a30d';ctx.beginPath();ctx.arc(tx+5,q.y-58,30,0,7);ctx.arc(tx-18,q.y-42,22,0,7);ctx.arc(tx+28,q.y-42,22,0,7);ctx.fill()}});
@@ -380,13 +420,19 @@ function draw(){ctx.clearRect(0,0,W,H);if(!game){let g=ctx.createLinearGradient(
   ctx.restore()});
  // clouds
  game.clouds.forEach(c=>{ctx.globalAlpha=clamp(c.life/3,0,.55);ctx.fillStyle=c.type=='gas'?'#69d66f':c.type=='stun'?'#ffe970':'#cfd6dd';ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,7);ctx.arc(c.x-c.r*.5,c.y+12,c.r*.65,0,7);ctx.arc(c.x+c.r*.5,c.y+12,c.r*.65,0,7);ctx.fill();ctx.globalAlpha=1});
- game.grenades.forEach(gr=>{let idx={frag:2,smoke:3,gas:4,stun:5,sticky:6}[gr.type]??2;ctx.save();ctx.translate(gr.x,gr.y);ctx.rotate(performance.now()/180);if(AI_ITEMS.complete){let cw=AI_ITEMS.naturalWidth/4,ch=AI_ITEMS.naturalHeight/2;ctx.drawImage(AI_ITEMS,(idx%4)*cw,Math.floor(idx/4)*ch,cw,ch,-15,-15,30,30)}else{ctx.fillStyle='#2f4a2f';ctx.beginPath();ctx.arc(0,0,9,0,7);ctx.fill()}ctx.restore()});
+ game.grenades.forEach(gr=>{let idx={frag:2,smoke:3,gas:4,stun:5,sticky:6}[gr.type]??2;ctx.save();ctx.translate(gr.x,gr.y);ctx.rotate(gr.rot||0);if(gr.t<.55&&Math.floor(performance.now()/90)%2){ctx.fillStyle='#ff3b30';ctx.beginPath();ctx.arc(0,-16,5,0,7);ctx.fill()}if(AI_ITEMS.complete){let cw=AI_ITEMS.naturalWidth/4,ch=AI_ITEMS.naturalHeight/2;ctx.drawImage(AI_ITEMS,(idx%4)*cw,Math.floor(idx/4)*ch,cw,ch,-15,-15,30,30)}else{ctx.fillStyle='#2f4a2f';ctx.beginPath();ctx.arc(0,0,9,0,7);ctx.fill()}ctx.restore()});
  game.bullets.forEach(b=>{ctx.strokeStyle=b.color;ctx.shadowColor=b.color;ctx.shadowBlur=6;ctx.lineWidth=b.key=='sniper'?4:3;ctx.beginPath();ctx.moveTo(b.x-b.vx*.035,b.y-b.vy*.035);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.shadowBlur=0});game.flashes.forEach(f=>{ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.a);ctx.fillStyle='#fff7ae';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(26,-7);ctx.lineTo(18,0);ctx.lineTo(26,7);ctx.closePath();ctx.fill();ctx.restore()});game.shells.forEach(sh=>{ctx.fillStyle='#fbbf24';ctx.fillRect(sh.x,sh.y,5,2)});
+ game.players.forEach(p=>{if(p.dead)return;let gy=1040;for(let q of game.plats)if(p.x>q.x&&p.x<q.x+q.w&&q.y>=p.y-4)gy=Math.min(gy,q.y);let hgt=clamp(1-(gy-p.y)/520,.18,.75);ctx.fillStyle=`rgba(0,0,0,${.34*hgt})`;ctx.beginPath();ctx.ellipse(p.x,gy+7,30*hgt+10,7,0,0,7);ctx.fill()});
  game.players.forEach(p=>{if(!p.dead||p.dead<900)drawSoldier(p)});
+ // Teeworlds-style aim reticle + faint sight line for the player
+ if(!game.player.dead){let sh=shoulder(game.player),rx=sh.x+Math.cos(game.player.aim)*150,ry=sh.y+Math.sin(game.player.aim)*150;
+  ctx.strokeStyle='#ffffff55';ctx.lineWidth=2;ctx.setLineDash([5,9]);ctx.beginPath();ctx.moveTo(sh.x+Math.cos(game.player.aim)*52,sh.y+Math.sin(game.player.aim)*52);ctx.lineTo(rx,ry);ctx.stroke();ctx.setLineDash([]);
+  ctx.strokeStyle='#ffe970';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(rx,ry,11+(game.player.bloom||0)*2,0,7);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(rx-17,ry);ctx.lineTo(rx-6,ry);ctx.moveTo(rx+6,ry);ctx.lineTo(rx+17,ry);ctx.moveTo(rx,ry-17);ctx.lineTo(rx,ry-6);ctx.moveTo(rx,ry+6);ctx.lineTo(rx,ry+17);ctx.stroke()}
  game.parts.forEach(p=>{ctx.globalAlpha=clamp(p.life/p.max,0,1);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();ctx.globalAlpha=1});
  ctx.restore();
  if(game.paused){ctx.fillStyle='#0008';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='900 42px Arial';ctx.textAlign='center';ctx.fillText('PAUSED',W/2,H/2)}}
-let last=performance.now();function loop(now){let dt=Math.min(.033,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+let last=performance.now();function loop(now){let dt=Math.min(.05,(now-last)/1000);last=now;let steps=Math.max(1,Math.ceil(dt/(1/120))),h=dt/steps;for(let i=0;i<steps;i++)update(h);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
 function applyBtnSettings(){let z=document.getElementById('btnSize').value/100,o=document.getElementById('btnOpacity').value/100;document.querySelectorAll('.ctrl').forEach(e=>{e.style.transform='scale('+z+')';e.style.opacity=o});try{localStorage.setItem('bb2d-btn',JSON.stringify({z,o}))}catch(e){}}
 try{let saved=JSON.parse(localStorage.getItem('bb2d-btn')||'null');if(saved){document.getElementById('btnSize').value=saved.z*100;document.getElementById('btnOpacity').value=saved.o*100}}catch(e){}
 document.getElementById('btnSize').oninput=applyBtnSettings;document.getElementById('btnOpacity').oninput=applyBtnSettings;applyBtnSettings();

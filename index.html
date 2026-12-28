@@ -33,17 +33,17 @@ button:active{transform:translateY(1px)}button.sel{background:#eeca11;color:#111
 .slot{background:#000a;border:2px solid #fff7;border-radius:10px;padding:6px 10px;min-width:92px;text-align:center;font-weight:900}
 .slot.sel{border-color:#eeca11;color:#ffe970}.slot small{display:block;color:#cfe3ff}
 .ctrl{position:absolute;pointer-events:auto;touch-action:none}
-.stick{width:148px;height:148px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff55}
-.stick .nub{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:#ffffff38;border:2px solid #fff9;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;text-align:center}
+.stick{width:118px;height:118px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff55}
+.stick .nub{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:#ffffff38;border:2px solid #fff9;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;text-align:center}
 #stickL{left:18px;bottom:18px}#stickR{right:18px;bottom:18px;border-color:#eeca1199}
 .btn{width:64px;height:64px;border-radius:50%;background:#0d213ccc;border:2px solid #fff8;color:#fff;font-weight:900;font-size:11px;display:flex;align-items:center;justify-content:center;text-align:center}
 .btn:active,.btn.on{background:#eeca11;color:#111}
-#btnGrenade{right:178px;bottom:112px}#btnMelee{right:104px;bottom:178px}#btnZoom{right:24px;bottom:188px}
-#btnReload{right:190px;bottom:28px;width:56px;height:56px}#btnSwap{right:248px;bottom:92px;width:56px;height:56px}
+#btnGrenade{right:142px;bottom:92px}#btnMelee{right:84px;bottom:148px}#btnZoom{right:20px;bottom:156px}
+#btnReload{right:146px;bottom:22px;width:52px;height:52px}#btnSwap{right:196px;bottom:76px;width:52px;height:52px}
 #btnPause{left:14px;top:58px;width:46px;height:46px}
 #msg{position:absolute;left:50%;bottom:176px;transform:translateX(-50%);font-weight:900;text-shadow:2px 2px #000;color:#ffe970}
 #end{display:none}
-@media(max-width:760px){.grid{grid-template-columns:1fr 1fr}.avatars{grid-template-columns:repeat(4,1fr)}.stick{width:124px;height:124px}.barwrap{width:150px}.slot{min-width:70px;font-size:12px}}
+@media(max-width:760px){.grid{grid-template-columns:1fr 1fr}.avatars{grid-template-columns:repeat(4,1fr)}.stick{width:104px;height:104px}.barwrap{width:150px}.slot{min-width:70px;font-size:12px}}
 </style></head><body><div id="wrap">
 <canvas id="cv"></canvas>
 <div id="hud">
@@ -60,6 +60,12 @@ button:active{transform:translateY(1px)}button.sel{background:#eeca11;color:#111
 <div class="grid"><div>
 <label>YOUR NAME</label><input id="pname" maxlength="14" value="PLAYER">
 <label>FIGHTER</label><div class="avatars" id="avatars"></div>
+<label>AVATAR STYLE</label><div class="row">
+<select id="avHair"><option value="0">Hair: Black</option><option value="1">Hair: Brown</option><option value="2">Hair: Blond</option><option value="3">Hair: Red</option><option value="4">Hair: Blue</option><option value="5">Hair: Green</option><option value="6">Hair: White</option><option value="7">Hair: Pink</option></select>
+<select id="avSkin"><option value="#f2c79b">Skin: Light</option><option value="#e8b48c">Skin: Tan</option><option value="#b97a4e">Skin: Brown</option><option value="#7a4a2b">Skin: Dark</option></select>
+<select id="avHat"><option value="0">Hat: Helmet</option><option value="1">Hat: Cap</option><option value="2">Hat: Beanie</option><option value="3">Hat: Cowboy</option><option value="4">Hat: Crown</option><option value="5">Hat: None</option></select>
+<select id="avFace"><option value="0">Face: None</option><option value="1">Face: Mask</option><option value="2">Face: Sunglasses</option><option value="3">Face: Scarf</option><option value="4">Face: Beard</option></select>
+<select id="avOutfit"><option value="#2477ff">Outfit: Blue</option><option value="#d63b3b">Outfit: Red</option><option value="#2f7a35">Outfit: Green</option><option value="#e8ae00">Outfit: Gold</option><option value="#7b2ff7">Outfit: Purple</option><option value="#222831">Outfit: Black</option><option value="#ff7b1c">Outfit: Orange</option><option value="#f2f2f2">Outfit: White</option></select></div>
 <label>MODE</label><select id="mode"><option value="training">Training</option><option value="dm">Deathmatch</option><option value="tdm">Team Deathmatch</option><option value="ctf">Capture the Flag</option><option value="survival">Survival</option></select>
 </div><div>
 <label>MAP</label><select id="mapSel"><option value="0">Green Valley</option><option value="1">Neon Rooftops</option><option value="2">Desert Fort</option></select>
@@ -142,6 +148,9 @@ function feed(t,color){let f=document.getElementById('feed'),d=document.createEl
 function newWeapon(k){let w=WEAPONS[k];return{key:k,ammo:w.mag,last:0,reloading:0}}
 function makePlayer(name,x,y,color,team,isBot,fi){return{name,x,y,vx:0,vy:0,w:34,h:58,hp:100,fuel:100,team:team||0,isBot:!!isBot,color,fi:fi??4,face:1,aim:0,onGround:false,crouch:false,dead:0,kills:0,deaths:0,weapons:[newWeapon(Math.random()<.5?'pistol':'pistol2'),newWeapon(Math.random()<.5?'smg':'pistol')],slot:0,grenades:3,gtype:0,stun:0,meleeAt:0,spawnProt:2,walk:0,aiT:0,tx:x,ty:y,flag:null}}
 function cur(p){return p.weapons[p.slot]}
+const GUNLEN={pistol:34,pistol2:36,smg:48,rifle:62,shotgun:58,sniper:78,rocket:66,laser:56,flame:52};
+function shoulder(p){return{x:p.x,y:p.y-(p.crouch?58:72)}}
+function muzzle(p){let sh=shoulder(p),l=GUNLEN[cur(p).key]||48;return{x:sh.x+Math.cos(p.aim)*l,y:sh.y+Math.sin(p.aim)*l}}
 function startGame(remote){
  let mode=document.getElementById('mode').value,map=+document.getElementById('mapSel').value;
  let nb=+document.getElementById('bots').value,diff=+document.getElementById('diff').value,time=+document.getElementById('mtime').value;
@@ -174,8 +183,8 @@ function melee(p){let now=performance.now();if(p.dead||now-p.meleeAt<450)return;
  game.players.forEach(q=>{if(q!=p&&!q.dead&&dist(p,q)<72&&(game.mode!='tdm'&&game.mode!='ctf'||q.team!=p.team))damage(q,34,p,'MELEE')})}
 function shoot(p){let w=cur(p),def=WEAPONS[w.key],now=performance.now();if(p.dead||w.reloading||now-w.last<def.rate)return;
  if(w.ammo<=0){startReload(p);return}w.last=now;w.ammo--;
- for(let i=0;i<def.pellets;i++){let a=p.aim+rand(-def.spread,def.spread);game.bullets.push({x:p.x+Math.cos(p.aim)*38,y:p.y-18+Math.sin(p.aim)*38,vx:Math.cos(a)*def.speed,vy:Math.sin(a)*def.speed,owner:p,dmg:def.dmg,color:def.color,boom:def.boom||0,life:def.life||1.6,key:w.key})}
- p.vx-=Math.cos(p.aim)*def.kick*7;spawnParts(p.x+Math.cos(p.aim)*44,p.y-18+Math.sin(p.aim)*44,3,'#ffe970',160,.18);
+ for(let i=0;i<def.pellets;i++){let a=p.aim+rand(-def.spread,def.spread);let mz=muzzle(p);game.bullets.push({x:mz.x,y:mz.y,vx:Math.cos(a)*def.speed,vy:Math.sin(a)*def.speed,owner:p,dmg:def.dmg,color:def.color,boom:def.boom||0,life:def.life||1.6,key:w.key})}
+ p.vx-=Math.cos(p.aim)*def.kick*7;spawnParts(mz.x,mz.y,4,'#ffe970',160,.18);
  if(p==game.player||dist(p,game.player)<700)beep(def.key=='laser'?1200:def.boom?120:220,.05,def.key=='laser'?'sine':'square',.035);
  if(p==game.player){updateSlots();if(remotePeer)sendNet({t:'shot',x:p.x,y:p.y,aim:p.aim,key:w.key})}}
 function spawnParts(x,y,n,color,sp,life){for(let i=0;i<n;i++)game.parts.push({x,y,vx:rand(-sp,sp),vy:rand(-sp,sp),life:rand(life*.4,life),max:life,color,r:rand(2,6)})}
@@ -203,8 +212,8 @@ function collide(p,dt){p.onGround=false;let hh=p.crouch?38:58;
 function controlPlayer(p,dt){let mx=stickL.x;if(keys['a']||keys['arrowleft'])mx=-1;if(keys['d']||keys['arrowright'])mx=1;
  let fly=stickL.y<-.35||keys['w']||keys['arrowup'];p.crouch=stickL.y>.55||keys['s']||keys['arrowdown'];
  moveEntity(p,mx,fly,dt);
- if(Math.hypot(stickR.x,stickR.y)>.18){p.aim=Math.atan2(stickR.y,stickR.x);if(Math.hypot(stickR.x,stickR.y)>.72)shoot(p)}
- else if(mouse.down){let wx=game.cam.x+mouse.x/game.zoom,wy=game.cam.y+mouse.y/game.zoom;p.aim=Math.atan2(wy-(p.y-18),wx-p.x);shoot(p)}
+ if(Math.hypot(stickR.x,stickR.y)>.12){p.aim=Math.atan2(stickR.y,stickR.x);if(Math.hypot(stickR.x,stickR.y)>.55)shoot(p)}
+ else if(mouse.down){let wx=game.cam.x+mouse.x/game.zoom,wy=game.cam.y+mouse.y/game.zoom;let sh=shoulder(p);p.aim=Math.atan2(wy-sh.y,wx-sh.x);shoot(p)}
  p.face=Math.cos(p.aim)>=0?1:-1}
 function moveEntity(p,mx,fly,dt){if(p.stun>0){p.stun-=dt;mx=0;fly=false}
  let speed=p.crouch?150:330;p.vx+=((mx*speed)-p.vx)*Math.min(1,dt*10);
@@ -267,6 +276,30 @@ function finishByScore(){if(!game||game.over)return;let p=game.player,teamMode=g
 function endGame(win,text){if(game.over)return;game.over=true;document.getElementById('endTitle').textContent=win?'VICTORY!':'MATCH OVER';document.getElementById('endText').textContent=text;document.getElementById('end').style.display='flex';document.getElementById('hud').style.display='none'}
 
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function drawHeldWeapon(p){if(p.dead)return;let sh=shoulder(p),key=cur(p).key,l=GUNLEN[key]||48;
+ ctx.save();ctx.translate(sh.x,sh.y);ctx.rotate(p.aim);if(Math.cos(p.aim)<0)ctx.scale(1,-1);
+ let order=['pistol','smg','rifle','shotgun','sniper','rocket','laser','flame'],idx=order.indexOf(key=='pistol2'?'pistol':key);
+ if(AI_WEAPONS.complete&&AI_WEAPONS.naturalWidth&&idx>=0){let cw=AI_WEAPONS.naturalWidth/4,ch=AI_WEAPONS.naturalHeight/2;
+  ctx.drawImage(AI_WEAPONS,(idx%4)*cw,Math.floor(idx/4)*ch,cw,ch,-6,-l*.28,l+12,l*.56)}
+ else{ctx.fillStyle='#171d24';rr(0,-5,l,10,3);ctx.fill()}
+ ctx.restore()}
+function drawAvatarStyle(p){if(p!=game.player)return;let hair=['#111','#5b3a22','#e8c766','#c0392b','#2477ff','#2f7a35','#f2f2f2','#ff6ec7'][+document.getElementById('avHair').value];
+ let skin=document.getElementById('avSkin').value,hat=+document.getElementById('avHat').value,face=+document.getElementById('avFace').value,outfit=document.getElementById('avOutfit').value;
+ let hy=p.y-(p.crouch?82:96);ctx.save();ctx.translate(p.x,0);
+ ctx.globalAlpha=.92;ctx.fillStyle=outfit;rr(-16,p.y-(p.crouch?62:76),32,30,8);ctx.fill();ctx.globalAlpha=1;
+ ctx.fillStyle=skin;ctx.beginPath();ctx.arc(0,hy,13,0,7);ctx.fill();
+ ctx.fillStyle=hair;ctx.beginPath();ctx.arc(0,hy-4,13,Math.PI,0);ctx.fill();ctx.fillRect(-13,hy-5,26,5);
+ if(hat==0){ctx.fillStyle=outfit;ctx.beginPath();ctx.arc(0,hy-5,15,Math.PI,0);ctx.fill();ctx.fillRect(-16,hy-6,32,5)}
+ if(hat==1){ctx.fillStyle=outfit;ctx.beginPath();ctx.arc(0,hy-4,13,Math.PI,0);ctx.fill();ctx.fillRect(p.face>0?4:-24,hy-5,20,4)}
+ if(hat==2){ctx.fillStyle=outfit;rr(-13,hy-17,26,13,6);ctx.fill()}
+ if(hat==3){ctx.fillStyle='#8a5a2b';ctx.fillRect(-20,hy-7,40,5);rr(-11,hy-19,22,13,4);ctx.fill()}
+ if(hat==4){ctx.fillStyle='#eeca11';ctx.beginPath();ctx.moveTo(-13,hy-6);ctx.lineTo(-13,hy-18);ctx.lineTo(-6,hy-10);ctx.lineTo(0,hy-20);ctx.lineTo(6,hy-10);ctx.lineTo(13,hy-18);ctx.lineTo(13,hy-6);ctx.closePath();ctx.fill()}
+ ctx.fillStyle='#111';ctx.beginPath();ctx.arc(p.face*6,hy+1,2,0,7);ctx.fill();
+ if(face==1){ctx.fillStyle='#222831';ctx.fillRect(-11,hy+2,22,10)}
+ if(face==2){ctx.fillStyle='#111';ctx.fillRect(-12,hy-2,24,6)}
+ if(face==3){ctx.fillStyle=outfit;ctx.fillRect(-13,hy+5,26,9)}
+ if(face==4){ctx.fillStyle=hair;ctx.beginPath();ctx.arc(0,hy+7,10,0,Math.PI);ctx.fill()}
+ ctx.restore()}
 function drawSoldier(p){
  if(AI_SOLDIER.complete&&AI_SOLDIER.naturalWidth){
   let frame=0;const now=performance.now();
@@ -280,6 +313,7 @@ function drawSoldier(p){
   if(teamMode)ctx.filter=p.team?'hue-rotate(-55deg) saturate(1.4)':'hue-rotate(25deg)';
   else if(p.fi!=fighter)ctx.filter='hue-rotate('+(p.fi*38)+'deg)';
   ctx.drawImage(AI_SOLDIER,col*sw,sy,sw,sh,-42,-104,84,104);ctx.restore();
+  drawAvatarStyle(p);drawHeldWeapon(p);
   ctx.textAlign='center';ctx.font='900 13px Arial';let label=p.name+(p.flag?' 🚩':'');
   ctx.fillStyle='#000a';ctx.fillText(label,p.x+1,p.y-107);ctx.fillStyle=p==game.player?'#ffe970':'#fff';ctx.fillText(label,p.x,p.y-108);
   ctx.fillStyle='#0009';ctx.fillRect(p.x-24,p.y-102,48,6);ctx.fillStyle=p.hp>35?'#37e05a':'#ff3b30';ctx.fillRect(p.x-23,p.y-101,46*p.hp/100,4);

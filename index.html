@@ -101,7 +101,9 @@
   .tbtn:active,.tbtn.on{background:rgba(255,210,77,.45);border-color:#ffd24d}
   .tbtn svg{width:55%;height:55%;fill:#fff;pointer-events:none}
   .ctl{transform:translate(-50%,-50%)}
-  #aimBtn{width:74px;height:74px}
+  #aimBtn{width:74px;height:74px;flex-direction:column;gap:0}
+  #aimBtn svg{width:46%;height:46%}
+  #aimBtn span{font-size:10.5px;line-height:1;color:#ffe9a8}
   #jumpBtn{width:74px;height:74px;flex-direction:column;gap:0}
   #jumpBtn svg{width:46%;height:46%}
   #jumpBtn span{font-size:10.5px;line-height:1}
@@ -134,6 +136,20 @@
   #bigMapCanvas{width:min(88vmin,560px);height:min(88vmin,560px);border:2px solid rgba(255,210,77,.7);
     border-radius:14px;background:#10203a}
   #bigMapHint{color:#ffe9a8;font-weight:900;font-size:14px;text-align:center;padding:0 12px}
+  #scopeOverlay{position:fixed;inset:0;z-index:4;pointer-events:none;
+    background:radial-gradient(circle at center,transparent 31vmin,rgba(0,0,0,.88) 33vmin)}
+  #scopeRing{position:absolute;left:50%;top:50%;width:64vmin;height:64vmin;
+    transform:translate(-50%,-50%);border:3px solid rgba(0,0,0,.9);border-radius:50%;
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+  #scopeRing::before,#scopeRing::after{content:'';position:absolute;background:rgba(10,10,10,.85)}
+  #scopeRing::before{left:50%;top:6%;width:2px;height:88%;transform:translateX(-50%)}
+  #scopeRing::after{top:50%;left:6%;height:2px;width:88%;transform:translateY(-50%)}
+  #nadePowerWrap{position:absolute;left:50%;bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translateX(-50%);width:min(340px,60%);pointer-events:none;text-align:center;z-index:7}
+  #nadePowerLabel{font-size:13px;font-weight:900;color:#ffe9a8;text-shadow:0 2px 6px #000;letter-spacing:1px}
+  #nadePowerBar{height:16px;border:2px solid rgba(255,255,255,.65);border-radius:9px;
+    background:rgba(0,0,0,.55);overflow:hidden}
+  #nadePowerFill{height:100%;width:0;background:linear-gradient(90deg,#7be495,#ffd24d,#ff5147)}
   #pickupBtn{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(132px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));pointer-events:auto;padding:10px 22px;border-radius:10px;border:1.5px solid #ffd24d;background:rgba(50,40,5,.78);color:#ffe9a8;font-family:inherit;font-size:16px;font-weight:900;cursor:pointer;max-width:92%}
   #reloadWrap{position:absolute;left:50%;top:56%;transform:translateX(-50%);width:130px;height:6px;background:rgba(0,0,0,.5);border-radius:3px;overflow:hidden}
   #reloadBar{height:100%;width:0;background:#ffd24d}
@@ -340,7 +356,7 @@
     <div class="knob" id="aimKnob"></div><span class="stickLabel">AIM</span>
   </div>
   <button class="tbtn ctl" id="fireBtn" data-ctl="fire" data-label="Fire" aria-label="Fire"><svg viewBox="0 0 24 24"><g><path d="M5 2.6c1.7 1.9 2.3 3.8 2.3 5.9H2.7C2.7 6.4 3.3 4.5 5 2.6z"/><rect x="2.7" y="9.6" width="4.6" height="9" rx="1.1"/></g><g transform="translate(7 0)"><path d="M5 2.6c1.7 1.9 2.3 3.8 2.3 5.9H2.7C2.7 6.4 3.3 4.5 5 2.6z"/><rect x="2.7" y="9.6" width="4.6" height="9" rx="1.1"/></g><g transform="translate(14 0)"><path d="M5 2.6c1.7 1.9 2.3 3.8 2.3 5.9H2.7C2.7 6.4 3.3 4.5 5 2.6z"/><rect x="2.7" y="9.6" width="4.6" height="9" rx="1.1"/></g></svg><span>FIRE</span></button>
-  <button class="tbtn ctl" id="aimBtn" data-ctl="scope" data-label="Aim" aria-label="Aim"><svg viewBox="0 0 24 24"><path d="M11 2h2v5h-2zM11 17h2v5h-2zM2 11h5v2H2zM17 11h5v2h-5z"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.8"/></svg></button>
+  <button class="tbtn ctl" id="aimBtn" data-ctl="scope" data-label="Zoom" aria-label="Zoom scope"><svg viewBox="0 0 24 24"><path d="M11 2h2v5h-2zM11 17h2v5h-2zM2 11h5v2H2zM17 11h5v2h-5z"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.8"/></svg><span id="zoomLabel">ZOOM</span></button>
   <button class="tbtn ctl" id="jumpBtn" data-ctl="jump" data-label="Jump / Jet" aria-label="Jump, hold to fly"><svg viewBox="0 0 24 24"><path d="M12 2l5.5 6.5h-3.7V15h-3.6V8.5H6.5z"/><path d="M7 18.5c1.6 1.7 3.4 2.6 5 2.6s3.4-.9 5-2.6c-1.7.5-3.4.8-5 .8s-3.3-.3-5-.8z"/></svg><span>JUMP</span></button>
   <button class="tbtn ctl" id="crouchBtn" data-ctl="crouch" data-label="Crouch" aria-label="Crouch"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="15.5" cy="5" r="2.8" fill="#fff" stroke="none"/><path d="M14 8.5 11.5 13.5 16.5 15.5 16.5 20.5M11.5 13.5 8 16 8.5 20.5M13.5 10 17 13"/></svg></button>
   <button class="tbtn ctl" id="proneBtn" data-ctl="prone" data-label="Prone" aria-label="Prone"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.8" cy="14.5" r="2.8" fill="#fff" stroke="none"/><path d="M7.5 15.5 16 16.5 21.5 18M16 16.5 20 15M9.5 15.8 11 19.5 14.5 19.5M3 21.5h18"/></svg></button>
@@ -350,6 +366,8 @@
   <button id="pickupBtn" class="hidden">PICK UP</button>
   <button id="viewBtn" aria-label="Change view">VIEW</button>
   <button id="mapBtn" aria-label="Open map">MAP</button>
+  <div id="scopeOverlay" class="hidden"><div id="scopeRing"></div></div>
+  <div id="nadePowerWrap" class="hidden"><div id="nadePowerLabel">GRENADE POWER</div><div id="nadePowerBar"><div id="nadePowerFill"></div></div></div>
   <div id="bigMap" class="hidden"><canvas id="bigMapCanvas" width="560" height="560"></canvas>
     <div id="bigMapHint">You are the gold arrow - red dots are enemies - tap to close</div></div>
 </div>
@@ -422,7 +440,7 @@
     </div>
     <div class="menuPanel hidden" id="panelWeapons"><div id="weaponGrid"></div></div>
     <div class="menuPanel hidden" id="panelHelp">
-      <div class="controlsHint" style="display:block;margin:0">Left stick to move · Swipe anywhere on screen to turn and aim<br>CONTROLS: drag any button to move it, tap it and set its size - saved on your phone<br>Hold JUMP in the air to fly · Every area has more than one way in and out<br>PC: WASD + mouse · Space jump/jet · G grenade · C crouch · Z prone · R reload · F pick up</div>
+      <div class="controlsHint" style="display:block;margin:0">Left stick to move · Swipe anywhere on screen to turn and aim<br>CONTROLS: drag any button to move it, tap it and set its size - saved on your phone<br>Hold JUMP in the air to fly · Every area has more than one way in and out<br>NADE: tap for aim arrow, hold for power, release to throw · ZOOM looks through the weapon scope - loot scopes mount on fitting weapons<br>PC: WASD + mouse · Space jump/jet · G grenade · C crouch · Z prone · R reload · F pick up</div>
     </div>
     <button class="bigBtn" id="startBtn">START</button>
     <div class="btnRow">
@@ -2196,7 +2214,7 @@ function makeGunMesh(kind){
 var WEAPONS={
   M416:{name:'M416',label:'M416',kind:'rifle',type:'hitscan',sound:'rifle',dmg:16,rate:95,mag:30,reload:1700,spread:0.017,auto:true,range:130,weight:2,recoil:0.008,scope:3,desc:'Mid range · low recoil'},
   AKM:{name:'AKM',label:'AKM',kind:'rifle',type:'hitscan',sound:'ak',dmg:23,rate:128,mag:30,reload:1900,spread:0.03,auto:true,range:130,weight:2.4,recoil:0.02,scope:3,desc:'Mid range · high damage'},
-  Kar98K:{name:'Kar98K',label:'Kar98K Sniper',kind:'sniper',type:'hitscan',sound:'sniper',dmg:78,rate:1550,mag:5,reload:2600,spread:0.0012,auto:false,range:260,weight:3.4,recoil:0.045,scope:6,desc:'Very long range'},
+  Kar98K:{name:'Kar98K',label:'Kar98K Sniper',kind:'sniper',type:'hitscan',sound:'sniper',dmg:78,rate:1550,mag:5,reload:2600,spread:0.0012,auto:false,range:260,weight:3.4,recoil:0.045,scope:7,desc:'Very long range'},
   AWM:{name:'AWM',label:'AWM Sniper',kind:'sniper',type:'hitscan',sound:'sniper',dmg:105,rate:1900,mag:5,reload:3000,spread:0.0008,auto:false,range:300,weight:4,recoil:0.06,scope:8,desc:'Longest range · heavy'},
   S686:{name:'S686',label:'S686 Shotgun',kind:'shotgun',type:'hitscan',sound:'shotgun',dmg:11,pellets:8,rate:950,mag:2,reload:2100,spread:0.075,auto:false,range:42,weight:2.6,recoil:0.04,scope:1,desc:'Close range · big damage'},
   S12K:{name:'S12K',label:'S12K Shotgun',kind:'shotgun',type:'hitscan',sound:'shotgun',dmg:9,pellets:7,rate:420,mag:5,reload:2400,spread:0.065,auto:true,range:44,weight:2.8,recoil:0.032,scope:1,desc:'Fast shotgun · close range'},
@@ -2233,14 +2251,28 @@ LOOT_DEFS.fuel={label:'Jet Fuel',color:'#7ad4ff'};
 function weightLabel(w){return w>=4.6?'Very heavy':(w>=3.4?'Heavy':(w>=2.2?'Medium':'Light'));}
 /* The scope IS the view: carrying a 2x/3x rifle already shows that far,
    a sniper's 6x/8x shows furthest — no need to press aim to see it. */
-function scopeOf(d){return d?(d.scope||1):1;}
-function scopeLabel(d){var sc=scopeOf(d);
+/* Which scope magnifications each weapon kind can mount. A pistol can
+   take up to 7x, snipers take the high scopes above 7x up to 12x. */
+var SCOPE_FITS={pistol:[2,3,4,6,7],shotgun:[2,3],smg:[2,3,4],rifle:[2,3,4,6],
+  sniper:[6,7,8,10,12],crossbow:[3,4,6,8],lmg:[2,3,4,6],laser:[3,4,6,8],
+  launcher:[2,3,4,6],rocket:[2,3,4,6],freeze:[2,3,4,6],quad:[2,3,4],
+  chainsaw:[],flame:[],gravity:[],knife:[]};
+[2,3,4,6,7,8,10,12].forEach(function(x){
+  LOOT_DEFS['scope'+x]={label:x+'x Scope',color:'#7ad4ff'};});
+function scopeFits(d,x){return !!d&&(SCOPE_FITS[d.kind]||[]).indexOf(x)>=0;}
+function scopeOf(d,w){
+  if(w&&w.scopeOpt)return w.scopeOpt;
+  if(d&&typeof player!=='undefined'&&player&&curWeapon()&&
+     WEAPONS[curWeapon().id]===d&&curWeapon().scopeOpt)return curWeapon().scopeOpt;
+  return d?(d.scope||1):1;}
+function scopeLabel(d,w){var sc=scopeOf(d,w);
   return sc+'x scope · '+(d?d.range:0)+'m';}
 var camMode=0; /* 0 close TPP, 1 shoulder, 2 far */
 function scopeView(d,aiming,sprinting){
   var sc=scopeOf(d);
-  var zoomFov={1:62,2:52,3:44,4:38,6:30,8:24}[sc]||52;
-  if(aiming)return {dist:sc>=4?3.6:4.4,fov:Math.max(13,zoomFov*0.62),elev:13};
+  var zoomFov={1:62,2:52,3:44,4:38,6:30,7:27,8:24,10:20,12:17}[sc]||52;
+  if(aiming)return {dist:sc>=6?2.6:(sc>=3?3.4:4.4),
+    fov:clamp(62/sc,5.5,42),elev:sc>=3?8:13}; /* true telescope zoom */
   var modes=[[5.4,64,14],[7.2,60,18],[11,56,27]];
   var m=modes[camMode]||modes[0];
   return {dist:m[0]+(sprinting?0.7:0),fov:Math.min(m[1],zoomFov+14)+(sprinting?4:0),elev:m[2]};
@@ -2368,6 +2400,12 @@ function lootMesh(type){
   }else if(type==='medkit'||type==='bandage'){
     box(0.66,0.4,0.5,lam(type==='medkit'?0xd84a3a:0xe8e4da),0,0.3,0,g);
     box(0.4,0.12,0.14,lam(0xffffff),0,0.52,0,g);box(0.14,0.12,0.4,lam(0xffffff),0,0.52,0,g);
+  }else if(type.indexOf('scope')===0){
+    var tube=cyl(0.13,0.15,0.72,lam(0x1c2126),0,0.42,0,g,12);tube.rotation.z=Math.PI/2;
+    var lens=cyl(0.16,0.16,0.1,new THREE.MeshBasicMaterial({color:0x7ad4ff}),0.4,0.42,0,g,12);
+    lens.rotation.z=Math.PI/2;
+    box(0.1,0.22,0.12,lam(0x39424a),0,0.16,0,g);
+    box(0.5,0.08,0.2,lam(0x2e3438),0,0.06,0,g);
   }else if(type==='fuel'){
     cyl(0.26,0.3,0.72,lam(0x2e7fa8),0,0.4,0,g,12);
     box(0.3,0.12,0.12,lam(0x1c4a66),0,0.82,0,g);
@@ -2393,7 +2431,8 @@ function scatterLoot(){
     var tier=s.tier||(s.y>=6||s.y<=-4?'advanced':'common');
     var type;
     if(s.force)type=s.force;
-    else if(i%4===3)type=pick(['ammo','bandage','g_'+pick(GRENADE_ORDER),'fuel','ammo','medkit']);
+    else if(tier==='advanced'&&i%5===2)type=pick(['scope6','scope7','scope8','scope10','scope12','scope4']);
+    else if(i%4===3)type=pick(['ammo','bandage','g_'+pick(GRENADE_ORDER),'fuel','scope2','scope3','scope4','scope6','scope7','medkit']);
     else type=pick(tier==='advanced'?ADVANCED_POOL:COMMON_POOL);
     spawnLoot(type,s.x,s.y,s.z,WEAPONS[type]?tier:'consumable');
   });
@@ -2732,7 +2771,7 @@ function gunGameAdvance(isPlayer){
 function endTimed(won,reason){
   if(state==='dead'||state==='win')return;
   state=won?'win':'dead';
-  firing=false;mouseDown=false;jumpHeld=false;grenadeCharge=-1;
+  firing=false;mouseDown=false;jumpHeld=false;grenadeCharge=-1;grenadeAim=false;grenadeStage=0;
   joy.active=false;joy.x=0;joy.y=0;joy.mag=0;
   $('fireBtn').classList.remove('on');
   if(document.exitPointerLock)document.exitPointerLock();
@@ -2911,8 +2950,8 @@ function spawnProjectile(kind,from,vel,attacker,opts){
 function throwGrenade(e,kind,dir,power,attacker){
   var from=new THREE.Vector3(e.pos.x,e.pos.y+1.65,e.pos.z)
     .addScaledVector(dir,0.7);
-  var vel=dir.clone().multiplyScalar(11+power*15);
-  vel.y+=4.5+power*4;
+  var vel=dir.clone().multiplyScalar(9+power*19);
+  vel.y+=4+power*5;
   var fuse=kind==='frag'?2.1:(kind==='sticky'?1.35:1.5);
   spawnProjectile(kind,from,vel,attacker,{fuse:fuse,grav:17,dmg:78,radius:6});
   if(e===player)sBlip(340,0.1,0.12,'triangle');
@@ -3119,74 +3158,90 @@ function cycleGrenade(){
     var cand=GRENADE_ORDER[(idx+k)%GRENADE_ORDER.length];
     if(player.grenades[cand]>0){player.grenadeSel=cand;break;}
   }
+  if(typeof cancelGrenadeAim==='function')cancelGrenadeAim();
   sClick();updateHUD();
 }
-/* grenade throw: quick tap = fast throw, hold = trajectory + power */
-var grenadeCharge=-1,trajLine=null;
+/* Grenade throw, two stages: first tap shows the trajectory arrow,
+   second press-and-hold charges power (hold longer = throw further),
+   release throws. Swipe to move the arrow while aiming. */
+var grenadeCharge=-1,grenadeAim=false,grenadeStage=0,trajLine=null,trajArrow=null,trajRing=null;
 function grenadeDir(){
   var cp=Math.cos(player.pitch);
   return new THREE.Vector3(Math.sin(player.yaw)*cp,Math.sin(player.pitch),
     Math.cos(player.yaw)*cp);
 }
-/* Where the crosshair actually points in the world (world, bots, barrels,
-   cover). Shots leave the muzzle toward that point, so the elevated
-   45-degree camera still hits exactly under the crosshair. */
-function crosshairPoint(d){
-  var aimPt=crosshairPoint(d);
-  var dir=aimPt.clone().sub(muzzlePos).normalize();
-  var origin=muzzlePos.clone();
-  var bestT=raycastWorld(origin,dir,d.range);
-  bots.forEach(function(b){
-    if(!b.alive)return;
-    [[b.pos.y+1.12,0.6],[b.pos.y+1.8,0.31]].forEach(function(c){
-      var t=segSphereT(origin,dir,b.pos.x,c[0],b.pos.z,c[1]);
-      if(t>0.4&&t<bestT)bestT=t;});
-  });
-  barrels.forEach(function(b){
-    if(!b.alive)return;
-    var t=segSphereT(origin,dir,b.x,b.y+0.75,b.z,0.72);
-    if(t>0.4&&t<bestT)bestT=t;
-  });
-  covers.forEach(function(cv){
-    if(!cv.alive)return;
-    var t=segHitsAABB(origin.x,origin.y,origin.z,dir.x,dir.y,dir.z,bestT,
-      {x1:cv.x-cv.w/2,z1:cv.z-cv.w/2,x2:cv.x+cv.w/2,z2:cv.z+cv.w/2,y1:cv.y,y2:cv.y+cv.h});
-    if(t>=0&&t<bestT)bestT=t;
-  });
-  return origin.addScaledVector(dir,Math.min(bestT,d.range));
+function grenadePower(){
+  return grenadeCharge<0?0.35:clamp(0.18+grenadeCharge/1.05*0.82,0.18,1);
 }
 function updateTrajectory(){
-  if(grenadeCharge<0){if(trajLine)trajLine.visible=false;return;}
-  var power=clamp(grenadeCharge/0.85,0,1);
+  var show=grenadeAim&&state==='play'&&player&&player.alive;
+  $('nadePowerWrap').classList.toggle('hidden',!show);
+  if(!show){
+    if(trajLine)trajLine.visible=false;
+    if(trajArrow)trajArrow.visible=false;
+    if(trajRing)trajRing.visible=false;
+    return;
+  }
+  var power=grenadePower();
+  $('nadePowerFill').style.width=Math.round(power*100)+'%';
+  $('nadePowerLabel').textContent=grenadeCharge>=0?
+    'GRENADE POWER '+Math.round(power*100)+'% - RELEASE TO THROW':
+    'AIM THE ARROW - HOLD NADE FOR POWER';
   var dir=grenadeDir();
   var pos=new THREE.Vector3(player.pos.x,player.pos.y+1.65,player.pos.z).addScaledVector(dir,0.7);
-  var vel=dir.clone().multiplyScalar(11+power*15);vel.y+=4.5+power*4;
-  var pts=[],dt=0.09;
-  for(var i=0;i<26;i++){
-    pts.push(pos.clone());
+  var vel=dir.clone().multiplyScalar(9+power*19);vel.y+=4+power*5;
+  var pts=[],dt=0.08,land=pos.clone();
+  for(var i=0;i<34;i++){
+    pts.push(pos.clone());land=pos.clone();
     vel.y-=17*dt;pos.addScaledVector(vel,dt);
-    if(pos.y<supportHeight(pos.x,pos.z,pos.y+0.4))break;
+    if(pos.y<supportHeight(pos.x,pos.z,pos.y+0.4)){land=pos.clone();pts.push(pos.clone());break;}
   }
   if(!trajLine){
-    var geo=new THREE.BufferGeometry().setFromPoints(pts);
-    trajLine=new THREE.Line(geo,new THREE.LineBasicMaterial({color:0xffd24d,transparent:true,opacity:0.95}));
+    trajLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({color:0xffd24d,transparent:true,opacity:0.95}));
     trajLine.frustumCulled=false;dynamicGroup.add(trajLine);
+    trajArrow=new THREE.Mesh(new THREE.ConeGeometry(0.34,1.0,10),
+      new THREE.MeshBasicMaterial({color:0xff5147}));
+    trajArrow.frustumCulled=false;dynamicGroup.add(trajArrow);
+    trajRing=new THREE.Mesh(new THREE.RingGeometry(0.7,0.95,24),
+      new THREE.MeshBasicMaterial({color:0xff5147,transparent:true,opacity:0.9,
+        side:THREE.DoubleSide,depthWrite:false}));
+    trajRing.rotation.x=-Math.PI/2;trajRing.frustumCulled=false;dynamicGroup.add(trajRing);
   }else{
     trajLine.geometry.dispose();
     trajLine.geometry=new THREE.BufferGeometry().setFromPoints(pts);
-    trajLine.visible=true;
   }
+  trajLine.visible=true;
+  var tail=pts[Math.max(0,pts.length-3)]||land;
+  trajArrow.visible=true;trajArrow.position.copy(land);
+  trajArrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),
+    land.clone().sub(tail).normalize());
+  trajRing.visible=true;
+  trajRing.position.set(land.x,land.y+0.12,land.z);
+  var pulse=1+Math.sin(gameTime*7)*0.15;trajRing.scale.set(pulse,pulse,1);
+}
+function cancelGrenadeAim(){
+  grenadeAim=false;grenadeCharge=-1;grenadeStage=0;updateTrajectory();
 }
 function pressGrenade(){
   if(state!=='play'||!player||!player.alive)return;
   if(grenadeTotal(player)<=0){toast('No grenades!',1700);sClick();return;}
   if(player.grenades[player.grenadeSel]<=0)cycleGrenade();
-  grenadeCharge=0;
+  if(!grenadeAim){
+    grenadeAim=true;grenadeStage=1;grenadeCharge=-1;
+    toast('Aim the arrow - hold NADE to charge power',1800);
+    sClick();updateTrajectory();
+  }else{
+    grenadeStage=2;grenadeCharge=0;updateTrajectory();
+  }
+  $('grenadeBtn').classList.add('on');
 }
 function releaseGrenade(){
-  if(grenadeCharge<0)return;
-  var power=clamp(grenadeCharge/0.85,0,1);
-  grenadeCharge=-1;updateTrajectory();
+  $('grenadeBtn').classList.remove('on');
+  if(grenadeStage===1){grenadeStage=0;return;} /* first tap only aims */
+  if(grenadeStage!==2||grenadeCharge<0)return;
+  var power=grenadePower();
+  grenadeStage=0;grenadeAim=false;grenadeCharge=-1;updateTrajectory();
   if(state!=='play'||!player||!player.alive)return;
   if(player.frozen>0||player.stunned>0)return;
   var kind=player.grenadeSel;
@@ -3217,6 +3272,15 @@ function tryPickup(){
     var add=Math.min(2,3-grenadeTotal(player));
     player.grenades[gk]+=add;player.grenadeSel=gk;takeLoot(it);
     toast('+'+add+' '+GRENADES[gk].name,1500);
+  }else if(t.indexOf('scope')===0){
+    var sx=parseInt(t.slice(5),10),target=null;
+    var order=[player.cur,0,1,2,3];
+    for(var oi=0;oi<order.length;oi++){var cand=player.weapons[order[oi]];
+      if(cand&&scopeFits(WEAPONS[cand.id],sx)){target=cand;break;}}
+    if(!target){toast(sx+'x scope does not fit your weapons',2200);sClick();return;}
+    target.scopeOpt=sx;takeLoot(it);
+    toast(sx+'x scope mounted on '+WEAPONS[target.id].label,2200);
+    updateHUD();updateSlots();
   }else if(t==='ammo'){player.reserve+=42;takeLoot(it);toast('+42 Ammo',1400);}
   else if(t==='bandage'){player.bandages+=2;takeLoot(it);toast('+2 Bandages',1400);}
   else if(t==='medkit'){player.medkits+=1;takeLoot(it);toast('+Medkit',1400);}
@@ -3720,7 +3784,10 @@ function updateHUD(){
   if(hp<=32&&player.alive)$('vignette').style.opacity=0.55;
   var w=curWeapon(),d=curDef();
   $('wName').textContent=w?d.label:'No weapon';
-  $('scopeChip').textContent=w?scopeLabel(d)+(player.aiming?' · AIM':''):'—';
+  $('scopeChip').textContent=w?scopeLabel(d,w)+(player.aiming?' · ZOOM':''):'—';
+  $('zoomLabel').textContent=w?scopeOf(d,w)+'x ZOOM':'ZOOM';
+  $('scopeOverlay').classList.toggle('hidden',
+    !(player.aiming&&state==='play'&&scopeOf(d,w)>=3));
   $('ammoMag').textContent=w?Math.floor(w.mag):0;
   $('ammoMag').style.color=(!w||w.mag<1)?'#ff5147':'#fff';
   $('ammoRes').textContent=w&&w.id==='SidePistol'?'∞':player.reserve;
@@ -3736,7 +3803,7 @@ function updateSlots(){
     if(!w){el.classList.add('hidden');return;}
     el.classList.remove('hidden');
     el.innerHTML=WEAPONS[w.id].name+'<small>'+Math.floor(w.mag)+' / '+
-      (w.id==='SidePistol'?'∞':WEAPONS[w.id].mag)+' · '+(WEAPONS[w.id].scope||1)+'×</small>';
+      (w.id==='SidePistol'?'∞':WEAPONS[w.id].mag)+' · '+scopeOf(WEAPONS[w.id],w)+'×</small>';
     el.classList.toggle('active',i===2?player.cur>=2:player.cur===i);
   });
   var fb=$('fuelBar');
@@ -4017,7 +4084,7 @@ function startMatch(){
     player.weapons=[{id:GUN_LADDER[0],mag:WEAPONS[GUN_LADDER[0]].mag},null,null,{id:'Knife',mag:999}];
     player.cur=0;player.reserve=999;equipMesh();
   }
-  firing=false;fireQueued=false;jumpHeld=false;grenadeCharge=-1;
+  firing=false;fireQueued=false;jumpHeld=false;grenadeCharge=-1;grenadeAim=false;grenadeStage=0;
   ['aimBtn','crouchBtn','proneBtn','fireBtn'].forEach(function(id){$(id).classList.remove('on');});
   $('killfeed').innerHTML='';
   state='play';
@@ -4047,7 +4114,7 @@ function startMatch(){
 }
 function pauseGame(){
   if(state!=='play')return;
-  prevState=state;state='pause';firing=false;jumpHeld=false;grenadeCharge=-1;
+  prevState=state;state='pause';firing=false;jumpHeld=false;grenadeCharge=-1;grenadeAim=false;grenadeStage=0;
   $('fireBtn').classList.remove('on');
   $('pauseScreen').classList.remove('hidden');
   if(document.exitPointerLock)document.exitPointerLock();
@@ -4067,7 +4134,7 @@ function toMenu(){
 function endMatch(won,killer){
   if(state==='dead'||state==='win')return;
   state=won?'win':'dead';
-  firing=false;mouseDown=false;jumpHeld=false;grenadeCharge=-1;
+  firing=false;mouseDown=false;jumpHeld=false;grenadeCharge=-1;grenadeAim=false;grenadeStage=0;
   joy.active=false;joy.x=0;joy.y=0;joy.mag=0;
   $('fireBtn').classList.remove('on');
   if(document.exitPointerLock)document.exitPointerLock();
@@ -4208,7 +4275,8 @@ function updatePlayer(dt){
     !!d&&(player.aiming||firing||mouseDown),dt,player.jetting);
   /* timers */
   player.fireCd-=dt;
-  if(grenadeCharge>=0){grenadeCharge+=dt;updateTrajectory();}
+  if(grenadeCharge>=0)grenadeCharge+=dt;
+  if(grenadeAim)updateTrajectory();
   /* self-charging batteries: laser + chainsaw */
   [0,1].forEach(function(i){
     var w=player.weapons[i];if(!w)return;

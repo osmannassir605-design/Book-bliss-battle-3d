@@ -132,6 +132,16 @@
     color:#fff;font-family:inherit;font-size:15px;font-weight:900;cursor:pointer}
   .menuTab.sel{background:linear-gradient(180deg,#f5d93d,#e0a80c);border-color:#ffe9a8;color:#2a1a00}
   .menuPanel{margin-bottom:11px}
+  .modeRow{display:flex;gap:10px;justify-content:center;margin:4px 0 10px;flex-wrap:wrap}
+  .modeBtn{flex:1;min-width:210px;max-width:340px;padding:13px 10px;border-radius:12px;border:2px solid rgba(255,255,255,.28);background:rgba(8,20,30,.72);color:#fff;font-family:inherit;font-weight:900;font-size:18px;cursor:pointer}
+  .modeBtn small{display:block;font-size:12px;color:#b9cdd8;margin-top:3px}
+  .modeBtn.sel{border-color:#EECA11;background:linear-gradient(180deg,#8a6d00,#5c4800);box-shadow:0 0 0 2px rgba(238,202,17,.4)}
+  .optRow{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:6px 0}
+  .optRow b{color:#ffe9a8}
+  .optBtn{padding:8px 16px;border-radius:9px;border:1.5px solid rgba(255,255,255,.3);background:rgba(8,20,30,.7);color:#fff;font-family:inherit;font-weight:900;cursor:pointer}
+  .optBtn.sel{border-color:#EECA11;background:#6b5600}
+  #wifiPanel textarea{width:min(640px,94%);height:64px;border-radius:9px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.55);color:#cfe8ff;font-size:11px;padding:7px}
+  #wifiStatus{color:#ffe9a8;font-weight:800;min-height:20px}
   #weaponGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:7px;text-align:start;
     max-height:min(300px,44vmin);overflow-y:auto;padding-inline-end:4px;touch-action:pan-y}
   .weaponCell{background:rgba(8,16,22,.66);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:7px 11px}
@@ -328,6 +338,32 @@
     </div>
     <h2 class="gameTitle">WORLD BATTLE 3D</h2>
     <p class="sub">Pick a map. Last one standing wins.</p>
+    <div class="modeRow">
+      <button class="modeBtn sel" id="modeBots">PLAY VS BOTS<small>Offline - pick difficulty and bot count</small></button>
+      <button class="modeBtn" id="modeWifi">PLAY WITH FRIENDS - WI-FI<small>Same Wi-Fi - one hosts, friend joins</small></button>
+    </div>
+    <div id="botsPanel">
+      <div class="optRow"><b>DIFFICULTY</b>
+        <button class="optBtn sel" data-diff="easy">EASY</button>
+        <button class="optBtn" data-diff="normal">NORMAL</button>
+        <button class="optBtn" data-diff="hard">HARD</button></div>
+      <div class="optRow"><b>BOTS</b>
+        <button class="optBtn" data-bots="1">1</button>
+        <button class="optBtn" data-bots="2">2</button>
+        <button class="optBtn sel" data-bots="3">3</button>
+        <button class="optBtn" data-bots="4">4</button>
+        <button class="optBtn" data-bots="5">5</button></div>
+    </div>
+    <div id="wifiPanel" class="hidden">
+      <div class="optRow">
+        <button class="optBtn" id="wifiHost">HOST GAME</button>
+        <button class="optBtn" id="wifiJoin">JOIN GAME</button></div>
+      <p class="sub">Both phones on the same Wi-Fi. Pick your fighter first. Host creates a code, friend pastes it and sends back the reply code.</p>
+      <textarea id="wifiCode" placeholder="Code appears here / paste code here"></textarea>
+      <div class="optRow"><button class="optBtn" id="wifiCopy">COPY CODE</button>
+      <button class="optBtn" id="wifiApply">APPLY CODE</button></div>
+      <p id="wifiStatus"></p>
+    </div>
     <div class="menuTabs" role="tablist">
       <button class="menuTab sel" id="tabMaps">MAPS</button>
       <button class="menuTab" id="tabFighter">FIGHTER</button>
@@ -883,25 +919,25 @@ function grassTuft(x,z,top,snowy){
 
 /* ================= maps: floating arenas over the void ================= */
 var MAPS=[
- {id:'oil',name:'Oil Rig',desc:'Cranes, containers, open decks',
+ {id:'oil',km:8,scale:2.2,name:'Oil Rig',desc:'Cranes, containers, open decks',
   thumb:'linear-gradient(180deg,#e8913d,#2e6a8c)',icon:'⚙',
   sky:['#4a6ea8','#e8a35c','#ffd9a0'],fog:0xd8a878,fogNear:150,fogFar:680,
   hemi:[0xffe4c8,0x3d5a6e,1.05],sun:[0xffd9a8,2.3],cloud:0xffe0c0,
   topTex:function(){return groundTexture('#5a6068',['#4c525a','#686e76','#42484f'],true);},
   top:0x5a6068,side:0x39424a,rock:0x2c343c,trim:0xEECA11,prop:'none'},
- {id:'neon',name:'Neon Rooftops',desc:'Rooftops, bridges, glass rooms',
+ {id:'neon',km:10,scale:2.8,name:'Neon Rooftops',desc:'Rooftops, bridges, glass rooms',
   thumb:'linear-gradient(180deg,#141038,#7a2a8c)',icon:'◆',
   sky:['#07031f','#1c1450','#3a2a7a'],fog:0x241a55,fogNear:130,fogFar:620,
   hemi:[0x8a9ae8,0x2a2450,0.9],sun:[0xbdd0ff,1.55],cloud:0x4a3f8c,
   topTex:function(){return groundTexture('#2c2c3e',['#34344a','#242434','#3c3c56'],true);},
   top:0x32324a,side:0x1e1e30,rock:0x16162a,trim:0x00e5ff,prop:'neon'},
- {id:'canyon',name:'Floating Canyons',desc:'Floating isles, pines, rope bridges',
+ {id:'canyon',km:15,scale:3.6,name:'Floating Canyons',desc:'Floating isles, pines, rope bridges',
   thumb:'linear-gradient(180deg,#5aa8dc 0%,#a8d4ec 45%,#5d8a4a 100%)',icon:'▲',
   sky:['#2e7cc0','#8fc8e8','#e8f2e2'],fog:0xc4dcd8,fogNear:150,fogFar:700,
   hemi:[0xd8eeff,0x8a7a5a,1.15],sun:[0xfff2d8,2.35],cloud:0xffffff,
   topTex:function(){return groundTexture('#5d8a44',['#4d7a38','#6f9c50','#87b35e','#8a7a4e','#3d6630']);},
   top:0x5d8a44,side:0x7d6248,rock:0x6e5640,trim:0x8a6a42,prop:'pine'},
- {id:'arctic',name:'Arctic Silo',desc:'Snow ring around the rocket',
+ {id:'arctic',km:20,scale:4.4,name:'Arctic Silo',desc:'Snow ring around the rocket',
   thumb:'linear-gradient(180deg,#8fc3e8,#ffffff)',icon:'❄',
   sky:['#4a8fd0','#a9d4f2','#ffffff'],fog:0xd8ecfa,fogNear:150,fogFar:700,
   hemi:[0xeaf6ff,0x9ab8cc,1.2],sun:[0xffffff,2.35],cloud:0xffffff,
@@ -1137,6 +1173,20 @@ function rock(x,z,top,s){
 function lootAt(x,y,z,tier,force){lootSpots.push({x:x,y:y,z:z,tier:tier,force:force});}
 function spawnAt(x,y,z){spawnSpots.push({x:x,y:y,z:z});}
 
+function scaleWorldXZ(S){
+  if(!S||S===1)return;
+  worldGroup.children.forEach(function(c){
+    c.position.x*=S;c.position.z*=S;c.scale.x*=S;c.scale.z*=S;});
+  colliders.forEach(function(c){c.x1*=S;c.x2*=S;c.z1*=S;c.z2*=S;});
+  platforms.forEach(function(c){c.x*=S;c.z*=S;c.w*=S;c.d*=S;});
+  lootSpots.forEach(function(c){c.x*=S;c.z*=S;});
+  spawnSpots.forEach(function(c){c.x*=S;c.z*=S;});
+  if(quadSpot){quadSpot.x*=S;quadSpot.z*=S;}
+  barrels.forEach(function(c){c.x*=S;c.z*=S;});
+  pads.forEach(function(c){c.x*=S;c.z*=S;c.r*=1.4;});
+  covers.forEach(function(c){c.x*=S;c.z*=S;c.w*=S;});
+  movers.forEach(function(mv){mv.x*=S;mv.z*=S;mv.baseX*=S;mv.baseZ*=S;mv.w*=S;mv.d*=S;mv.amp*=S;});
+}
 function buildMap(idx){
   curMap=idx;mapTheme=MAPS[idx];
   var T=mapTheme;
@@ -1191,6 +1241,7 @@ function buildMap(idx){
       new THREE.MeshBasicMaterial({color:0xf2ecff,fog:false}));
     moon.position.set(-330,300,-420);worldGroup.add(moon);
   }
+  scaleWorldXZ(T.scale||1);
   applyWorldQuality();
   rebuildColliderGrid();
 }
@@ -2048,6 +2099,10 @@ var RESPAWN_T={common:30,advanced:60,rare:120,consumable:30};
 var state='splash'; /* splash | menu | play | pause | dead | win */
 var prevState='play';
 var player=null,bots=[],loots=[],particles=[],tracers=[],projectiles=[],zonesFx=[];
+var gameMode='bots',botCountSel=3,botDiff='easy';
+var DIFF={easy:{skill:0.45,speed:3.9,hit:0.42,dmg:0.45,react:2.6,pause:[1.6,3.0],range:0.62},
+ normal:{skill:0.75,speed:4.6,hit:0.75,dmg:0.75,react:1.5,pause:[1.0,2.0],range:0.85},
+ hard:{skill:1.05,speed:5.3,hit:1.1,dmg:1.0,react:0.8,pause:[0.6,1.4],range:1.0}};
 var barrels=[],pads=[],movers=[],covers=[],shotMarks=[];
 var gameTime=0,kills=0,aliveCount=6,shake=0,nearLoot=null;
 var BOT_NAMES=['Falcon','Wolf','Sniper','Knight','Tiger','Shadow','Thunder'];
@@ -2055,7 +2110,7 @@ var BOT_COLORS=[[0x7a4a3a,0x4a4238],[0x3a5a6e,0x3a3f45],[0x5d6e3a,0x454a38],[0x8
   [0x6e3a52,0x3d3a45],[0x44586e,0x383e42],[0x7d5a30,0x4a4034]];
 function clearDynamic(){
   while(dynamicGroup.children.length)dynamicGroup.remove(dynamicGroup.children[0]);
-  bots=[];loots=[];particles=[];tracers=[];projectiles=[];zonesFx=[];shotMarks=[];
+  bots=[];loots=[];particles=[];tracers=[];projectiles=[];zonesFx=[];shotMarks=[];remote=null;
   player=null;nearLoot=null;
 }
 function baseEntity(mesh,x,y,z){
@@ -3040,7 +3095,11 @@ function hitscanShot(origin,dir,muzzlePos,d,attacker){
   spawnTracer(muzzlePos,end,d.type==='beam'?0xffe14d:0xffe2a0,d.type==='beam'?3.4:1);
   if(bestBot){
     var falloff=clamp(1-Math.max(0,bestT-38)/200,0.5,1);
-    damageBot(bestBot,d.dmg*falloff*(headshot?2.1:1),headshot,attacker);
+    if(remote&&bestBot===remote&&gameMode==='wifi'){
+      netSend({t:'hit',dmg:d.dmg*falloff*(headshot?2.1:1),x:player.pos.x,z:player.pos.z});
+      var hm2=$('hitmark');hm2.className='';hm2.style.opacity=1;
+      setTimeout(function(){hm2.style.opacity=0;},150);sHit(false);
+    }else damageBot(bestBot,d.dmg*falloff*(headshot?2.1:1),headshot,attacker);
     spawnParticles(end.x,end.y,end.z,d.type==='beam'?0xffe14d:0xd84a3a,headshot?9:6,2.6,0.4,7,1.1);
   }else if(bestBarrel){
     detonateBarrel(bestBarrel,attacker);
@@ -3061,8 +3120,10 @@ function spawnBots(){
     var fj=Math.floor(Math.random()*(fi+1)),ft=fighterPool[fi];
     fighterPool[fi]=fighterPool[fj];fighterPool[fj]=ft;}
   var spots=spawnSpots.slice();
-  for(var i=spots.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var tmp=spots[i];spots[i]=spots[j];spots[j]=tmp;}
-  var botTotal=Q().bots;
+  if(player)spots.sort(function(a,b){
+    return dist2(b.x,b.z,player.pos.x,player.pos.z)-dist2(a.x,a.z,player.pos.x,player.pos.z);});
+  spots=spots.slice(0,Math.max(botCountSel,1));
+  var botTotal=(gameMode==='wifi')?0:botCountSel;
   var fighterCount=Math.min(4,botTotal-1);
   for(var k=0;k<botTotal;k++){
     var s=spots[k%spots.length];
@@ -3078,9 +3139,9 @@ function spawnBots(){
     b.weaponId='SidePistol';b.mag=12;b.armedPrimary=false;
     b.grenades={frag:1,gas:0,stun:0,sticky:0,smoke:0};
     b.gun=makeGunMesh('pistol');mesh.userData.gunHolder.add(b.gun);
-    b.speed=rand(4.6,5.6);b.skill=rand(0.72,1.22);
+    b.speed=DIFF[botDiff].speed*rand(0.9,1.08);b.skill=DIFF[botDiff].skill*rand(0.85,1.15);b.invulnT=3;
     b.target=null;b.waypoint=null;b.thinkT=k*0.09;b.wpT=0;
-    b.burstT=0;b.pauseT=rand(0.6,1.6);b.strafeDir=1;b.strafeT=0;
+    b.burstT=0;b.pauseT=DIFF[botDiff].react+rand(0.4,1.2);b.strafeDir=1;b.strafeT=0;
     b.healT=0;b.deadT=0;b.grenadeT=rand(6,14);b.reloadT=0;
     bots.push(b);
   }
@@ -3165,7 +3226,7 @@ function botShoot(bot,target,isPlayer,dt){
   /* hitscan / beam */
   if(d.type==='beam')sLaser(vol);else sShot(d.sound,vol*0.85);
   muzzleFlash(from,d.kind==='sniper'||d.kind==='shotgun'||d.kind==='quad');
-  var hitP=clamp(0.4-dist*0.0042-(isPlayer&&player.speedNow>5?0.12:0)-
+  var hitP=DIFF[botDiff].hit*clamp(0.4-dist*0.0042-(isPlayer&&player.speedNow>5?0.12:0)-
     (isPlayer&&player.prone?0.13:(isPlayer&&player.crouch?0.06:0))-
     (target.jetting?0.1:0),0.05,0.4)*bot.skill;
   if(d.kind==='sniper')hitP*=0.72;
@@ -3180,7 +3241,7 @@ function botShoot(bot,target,isPlayer,dt){
   }
   shotMarks.push({x:bot.pos.x,z:bot.pos.z,t:2.2});
   if(anyHit){
-    var dmg=d.dmg*(d.pellets?0.55:1)*clamp(1-Math.max(0,dist-38)/200,0.5,1);
+    var dmg=DIFF[botDiff].dmg*d.dmg*(d.pellets?0.55:1)*clamp(1-Math.max(0,dist-38)/200,0.5,1);
     if(isPlayer)hurtPlayer(dmg,bot.pos.x,bot.pos.z,bot.name);
     else damageBot(target,dmg,false,bot.name);
     spawnParticles(tp.x,tp.y,tp.z,0xd84a3a,6,2.6,0.4,7,1.1);
@@ -3267,9 +3328,9 @@ function updateBot(bot,dt){
     moveX=(tdx/td)*want+(-tdz/td)*bot.strafeDir*0.72;
     moveZ=(tdz/td)*want+(tdx/td)*bot.strafeDir*0.72;
     speed*=0.86;
-    if(bot.pauseT<=0&&td<d.range+6){
+    if(bot.pauseT<=0&&td<(d.range+6)*DIFF[botDiff].range&&gameTime>4){
       botShoot(bot,tp,bot.target==='player',dt);
-      if(Math.random()<dt*0.75)bot.pauseT=rand(0.8,1.9);
+      if(Math.random()<dt*0.75)bot.pauseT=rand(DIFF[botDiff].pause[0],DIFF[botDiff].pause[1]);
     }
     /* grenades: bots throw too */
     if(bot.grenadeT<=0&&td>9&&td<34&&grenadeTotal(bot)>0&&bot.grounded){
@@ -3418,14 +3479,106 @@ function drawCompass(){
 }
 
 /* ================= match flow ================= */
+/* Wi-Fi friends: WebRTC peer-to-peer, codes exchanged by hand, no server.
+   The two phones connect directly on the same Wi-Fi. */
+var rtc=null,rtcChan=null,rtcRole=null,remote=null,remoteChar=0,remoteOutfit=0,netSendT=0;
+function wifiStatus(t){var e=$('wifiStatus');if(e)e.textContent=t;}
+function rtcSetup(role){
+  rtcRole=role;
+  rtc=new RTCPeerConnection({iceServers:[]});
+  rtc.oniceconnectionstatechange=function(){
+    wifiStatus('Connection: '+rtc.iceConnectionState);
+    if(rtc.iceConnectionState==='connected')toast('Friend connected!',2200);};
+  if(role==='host'){rtcChan=rtc.createDataChannel('game');chanSetup();}
+  else rtc.ondatachannel=function(ev){rtcChan=ev.channel;chanSetup();};
+}
+function chanSetup(){
+  rtcChan.onopen=function(){wifiStatus('Connected! Host presses START.');
+    netSend({t:'hello',char:selChar,outfit:selOutfit,map:curMap});};
+  rtcChan.onmessage=function(ev){try{netRecv(JSON.parse(ev.data));}catch(e){}};
+}
+function netSend(o){if(rtcChan&&rtcChan.readyState==='open')rtcChan.send(JSON.stringify(o));}
+function waitIce(){
+  return new Promise(function(res){
+    if(rtc.iceGatheringState==='complete')return res();
+    var done=false;
+    rtc.onicegatheringstatechange=function(){
+      if(rtc.iceGatheringState==='complete'&&!done){done=true;res();}};
+    setTimeout(function(){if(!done){done=true;res();}},3500);});
+}
+function encodeDesc(d){return btoa(unescape(encodeURIComponent(JSON.stringify(d))));}
+function decodeDesc(t){return JSON.parse(decodeURIComponent(escape(atob(t.trim()))));}
+async function wifiHost(){
+  rtcSetup('host');
+  var offer=await rtc.createOffer();
+  await rtc.setLocalDescription(offer);await waitIce();
+  $('wifiCode').value=encodeDesc(rtc.localDescription);
+  wifiStatus('Send this code to your friend, then paste the reply code and press APPLY CODE.');
+}
+function wifiJoinStart(){
+  rtcSetup('guest');
+  wifiStatus('Paste the host code, then press APPLY CODE.');
+  $('wifiCode').value='';$('wifiCode').focus();
+}
+async function wifiApply(){
+  var txt=$('wifiCode').value.trim();if(!txt)return;
+  try{
+    var desc=decodeDesc(txt);
+    if(rtcRole==='guest'&&desc.type==='offer'){
+      await rtc.setRemoteDescription(desc);
+      var ans=await rtc.createAnswer();
+      await rtc.setLocalDescription(ans);await waitIce();
+      $('wifiCode').value=encodeDesc(rtc.localDescription);
+      wifiStatus('Send this reply code back to the host.');
+    }else if(rtcRole==='host'&&desc.type==='answer'){
+      await rtc.setRemoteDescription(desc);
+      wifiStatus('Connecting...');
+    }else wifiStatus('That code does not match your role.');
+  }catch(e){wifiStatus('Bad code. Copy the whole code and try again.');}
+}
+function ensureRemote(charIdx,outfitIdx){
+  remoteChar=charIdx||0;remoteOutfit=outfitIdx||0;
+  if(remote)return;
+  var mesh=makeSoldier(lookFor(remoteChar,remoteOutfit));
+  dynamicGroup.add(mesh);
+  var far=spawnSpots[0];
+  if(player&&spawnSpots.length)far=spawnSpots.slice().sort(function(a,b){
+    return dist2(b.x,b.z,player.pos.x,player.pos.z)-dist2(a.x,a.z,player.pos.x,player.pos.z);})[0];
+  remote=baseEntity(mesh,far?far.x:0,far?far.y:0,far?far.z:0);
+  remote.name='Friend';remote.invulnT=0;
+  mesh.position.copy(remote.pos);
+  bots.push(remote);aliveCount=bots.length+1;updateHUD();
+}
+function netRecv(m){
+  if(m.t==='hello'){ensureRemote(m.char,m.outfit);
+    if(rtcRole==='guest'&&typeof m.map==='number'&&m.map!==curMap){curMap=m.map;buildMap(curMap);buildMapCards();}
+    netSend({t:'hello2',char:selChar,outfit:selOutfit});}
+  else if(m.t==='hello2'){ensureRemote(m.char,m.outfit);}
+  else if(m.t==='start'){curMap=m.map;startMatch();}
+  else if(m.t==='pos'&&remote){
+    remote.pos.set(m.x,m.y,m.z);remote.yaw=m.yaw;remote.hp=m.hp;
+    remote.mesh.position.copy(remote.pos);remote.mesh.rotation.y=m.yaw;
+    if(m.hp<=0&&remote.alive){remote.alive=false;remote.mesh.rotation.x=-Math.PI/2;
+      aliveCount=Math.max(1,aliveCount-1);if(player&&player.alive&&state==='play')endMatch(true);}}
+  else if(m.t==='hit'){hurtPlayer(m.dmg,m.x,m.z,'Friend');}
+}
+function netTick(dt){
+  if(gameMode!=='wifi'||!player)return;
+  netSendT-=dt;
+  if(netSendT<=0){netSendT=0.07;
+    netSend({t:'pos',x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,hp:player.hp});}
+}
+
 function startMatch(){
+  if(gameMode==='wifi'&&rtcRole==='host')netSend({t:'start',map:curMap});
   buildMap(curMap);
   clearDynamic();
   var s=pick(spawnSpots);
   player=newPlayer(s.x,s.y,s.z);
   player.yaw=Math.atan2(-s.x,-s.z);
-  equipMesh();
+  equipMesh();player.invulnT=4;
   spawnBots();
+  if(gameMode==='wifi')ensureRemote(remoteChar,remoteOutfit);
   scatterLoot();
   /* link quad loot to a moving platform if the map has one */
   movers.forEach(function(mv){
@@ -3994,6 +4147,27 @@ bindTap($('tabOutfits'),function(){menuGuardUntil=0;initAudio();sClick();buildOu
 bindTap($('outfitsBtnPause'),function(){initAudio();toMenu();buildOutfitCards();showMenuPanel('panelOutfits');});
 bindTap($('tabWeapons'),function(){menuGuardUntil=0;initAudio();sClick();showMenuPanel('panelWeapons');});
 bindTap($('tabHelp'),function(){menuGuardUntil=0;initAudio();sClick();showMenuPanel('panelHelp');});
+function setMode(m){gameMode=m;
+  $('modeBots').classList.toggle('sel',m==='bots');
+  $('modeWifi').classList.toggle('sel',m==='wifi');
+  $('botsPanel').classList.toggle('hidden',m!=='bots');
+  $('wifiPanel').classList.toggle('hidden',m!=='wifi');}
+bindTap($('modeBots'),function(){initAudio();sClick();setMode('bots');});
+bindTap($('modeWifi'),function(){initAudio();sClick();setMode('wifi');});
+document.querySelectorAll('[data-diff]').forEach(function(b){
+  bindTap(b,function(){botDiff=b.getAttribute('data-diff');
+    document.querySelectorAll('[data-diff]').forEach(function(x){x.classList.toggle('sel',x===b);});sClick();});});
+document.querySelectorAll('[data-bots]').forEach(function(b){
+  bindTap(b,function(){botCountSel=parseInt(b.getAttribute('data-bots'),10);
+    document.querySelectorAll('[data-bots]').forEach(function(x){x.classList.toggle('sel',x===b);});sClick();});});
+bindTap($('wifiHost'),function(){initAudio();wifiHost();});
+bindTap($('wifiJoin'),function(){initAudio();wifiJoinStart();});
+bindTap($('wifiApply'),function(){wifiApply();});
+bindTap($('wifiCopy'),function(){
+  var t=$('wifiCode');t.select();
+  if(navigator.clipboard)navigator.clipboard.writeText(t.value);
+  else document.execCommand('copy');
+  wifiStatus('Code copied.');});
 bindTap($('againBtn'),function(){initAudio();startMatch();tryLandscape();});
 bindTap($('resumeBtn'),function(){resumeGame();tryLandscape();});
 bindTap($('restartBtn1'),function(){initAudio();startMatch();});
@@ -4378,7 +4552,7 @@ function buildMapCards(){
     b.className='mapCard'+(i===curMap?' sel':'');
     b.setAttribute('aria-label',m.name+' map');
     b.innerHTML='<div class="thumb" style="background:'+m.thumb+'"><b>'+m.icon+'</b><i></i></div>'+
-      '<div class="mname">'+m.name+'</div><div class="mdesc">'+m.desc+'</div>';
+      '<div class="mname">'+m.name+'</div><div class="mdesc">'+m.km+' x '+m.km+' km - '+m.desc+'</div>';
     bindTap(b,function(){
       initAudio();sClick();
       if(curMap!==i){curMap=i;buildMap(i);clearDynamic();buildMapCards();}
@@ -4442,7 +4616,8 @@ function frame(now){
       gameTime+=dt;
       applyGyro(dt);
       updatePlayer(dt);
-      bots.forEach(function(b){updateBot(b,dt);});
+      bots.forEach(function(b){if(b!==remote)updateBot(b,dt);});
+      netTick(dt);
       updateProjectiles(dt);
       updateZones(dt);
       updateLootRespawn(dt);

@@ -58,6 +58,11 @@
   #killfeed{position:absolute;top:calc(112px + env(safe-area-inset-top,0px));inset-inline-start:10px;display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700}
   #killfeed div{background:rgba(8,16,22,.5);border-radius:6px;padding:2px 9px;transition:opacity .6s}
   #killfeed b{color:#ffd24d}
+  #killfeed div.good{background:rgba(10,60,25,.72);color:#b9ffc9;border-inline-start:4px solid #2ee66b}
+  #killfeed div.bad{background:rgba(70,12,12,.72);color:#ffc9c4;border-inline-start:4px solid #ff5147}
+  #killfeed div.info{background:rgba(10,30,60,.72);color:#c9e4ff;border-inline-start:4px solid #57b6ff}
+  #playerNameInput{background:rgba(8,16,22,.75);color:#ffe9a8;border:2px solid rgba(255,210,77,.55);
+    border-radius:10px;padding:8px 12px;font:inherit;font-weight:900;font-size:16px;width:170px;text-align:center}
   #crosshair{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%)}
   #crosshair i{position:absolute;background:#fff;box-shadow:0 0 3px #000}
   #crosshair .t{left:12px;top:0;width:2px;height:8px}#crosshair .b{left:12px;bottom:0;width:2px;height:8px}
@@ -342,6 +347,21 @@
       <button class="modeBtn sel" id="modeBots">PLAY VS BOTS<small>Offline - pick difficulty and bot count</small></button>
       <button class="modeBtn" id="modeWifi">PLAY WITH FRIENDS - WI-FI<small>Same Wi-Fi - one hosts, friend joins</small></button>
     </div>
+    <div class="optRow"><b>YOUR NAME</b>
+      <input id="playerNameInput" maxlength="14" placeholder="Your name" autocomplete="off"></div>
+    <div class="optRow"><b>GAME</b>
+      <button class="optBtn sel" data-match="br">BATTLE ROYALE</button>
+      <button class="optBtn" data-match="dm">DEATHMATCH</button>
+      <button class="optBtn" data-match="ctf">CAPTURE THE FLAG</button>
+      <button class="optBtn" data-match="grenade">GRENADE MAYHEM</button>
+      <button class="optBtn" data-match="gungame">GUN GAME</button></div>
+    <div class="optRow hidden" id="teamRow"><b>TEAMS</b>
+      <button class="optBtn sel" data-team="solo">SOLO</button>
+      <button class="optBtn" data-team="teams">TEAMS</button></div>
+    <div class="optRow hidden" id="timeRow"><b>MATCH TIME</b>
+      <button class="optBtn" id="timeMinus">-</button>
+      <button class="optBtn sel" id="timeVal">5:00</button>
+      <button class="optBtn" id="timePlus">+</button></div>
     <div id="botsPanel">
       <div class="optRow"><b>DIFFICULTY</b>
         <button class="optBtn sel" data-diff="easy">EASY</button>
@@ -2100,6 +2120,57 @@ var state='splash'; /* splash | menu | play | pause | dead | win */
 var prevState='play';
 var player=null,bots=[],loots=[],particles=[],tracers=[],projectiles=[],zonesFx=[];
 var gameMode='bots',botCountSel=3,botDiff='easy';
+var matchType='br',dmTeam=false,dmSec=300,dmTimeLeft=0,playerName='You';
+try{playerName=localStorage.getItem('bb_name')||'You';}catch(e){}
+var teamScores=[0,0],capScores=[0,0],flags=[],bases=[],playerRespawnT=0,lastHitRemoteT=-99;
+var GUN_LADDER=['P92','UMP45','M416','AKM','S12K','Kar98K','Laser','Chainsaw'];
+function isTimedMode(){return matchType!=='br';}
+function isTeamMode(){return matchType==='ctf'||(matchType==='dm'&&dmTeam);}
+function teamCss(t){return t===0?'#57b6ff':'#ff6b5e';}
+function teamName(t){return t===0?'BLUE':'RED';}
+function escHtml(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function dispName(n){return n==='You'?playerName:n;}
+function addNameplate(e,name,color){
+  if(e.plate){e.mesh.remove(e.plate);}
+  var sp=labelSprite(name,color);sp.position.y=2.45;e.mesh.add(sp);e.plate=sp;
+  if(e.team!==undefined&&isTeamMode()&&!e.ring){
+    var ring=new THREE.Mesh(new THREE.CircleGeometry(0.78,24),
+      new THREE.MeshBasicMaterial({color:e.team===0?0x2e8cff:0xff4038,transparent:true,opacity:0.5,depthWrite:false}));
+    ring.rotation.x=-Math.PI/2;ring.position.y=0.07;ring.renderOrder=2;e.mesh.add(ring);e.ring=ring;}
+}
+function entityTeamByName(n){
+  if(n==='You')return player?player.team:0;
+  for(var i=0;i<bots.length;i++)if(bots[i].name===n)return bots[i].team;
+  return -1;
+}
+function farSpawn(fromX,fromZ){
+  var best=spawnSpots[0],bd=-1;
+  spawnSpots.forEach(function(sp){var d=dist2(sp.x,sp.z,fromX,fromZ);if(d>bd){bd=d;best=sp;}});
+  return best;
+}
+function dropFlagOf(e){
+  flags.forEach(function(f){
+    if(f.carrier===e){f.carrier=null;f.state='dropped';f.dropT=15;
+      f.pos.set(e.pos.x,e.pos.y,e.pos.z);f.group.position.copy(f.pos);
+      killFeed('<b>'+escHtml(e===player?playerName:e.name)+'</b> dropped the '+teamName(f.team)+' flag','info');}});
+}
+function respawnEntity(e){
+  var sp;
+  if(matchType==='ctf'&&bases[e.team]){
+    sp=spawnSpots.slice().sort(function(a,b){
+      return dist2(a.x,a.z,bases[e.team].x,bases[e.team].z)-dist2(b.x,b.z,bases[e.team].x,bases[e.team].z);})[0];
+  }else{
+    var ex=player&&e!==player?player.pos.x:0,ez=player&&e!==player?player.pos.z:0;
+    if(e===player&&bots.length){var fo=bots.filter(function(b){return b.alive&&(!isTeamMode()||b.team!==e.team);})[0];
+      if(fo){ex=fo.pos.x;ez=fo.pos.z;}}
+    sp=farSpawn(ex,ez);
+  }
+  e.pos.set(sp.x+rand(-1.5,1.5),sp.y,sp.z+rand(-1.5,1.5));
+  e.hp=100;e.alive=true;e.invulnT=3;e.vy=0;e.velX=0;e.velZ=0;e.pushX=0;e.pushZ=0;
+  e.fuel=100;e.ignite=0;e.frozen=0;e.stunned=0;e.deadT=0;
+  e.mesh.visible=true;e.mesh.rotation.x=0;e.mesh.position.copy(e.pos);
+  spawnParticles(e.pos.x,e.pos.y+1,e.pos.z,0x7dff8a,10,2.5,0.5,3,1.4);
+}
 var DIFF={easy:{skill:0.45,speed:3.9,hit:0.42,dmg:0.45,react:2.6,pause:[1.6,3.0],range:0.62},
  normal:{skill:0.75,speed:4.6,hit:0.75,dmg:0.75,react:1.5,pause:[1.0,2.0],range:0.85},
  hard:{skill:1.05,speed:5.3,hit:1.1,dmg:1.0,react:0.8,pause:[0.6,1.4],range:1.0}};
@@ -2417,9 +2488,11 @@ function muzzleFlash(pos,big){
   spawnParticles(pos.x,pos.y,pos.z,0xffc93d,big?8:4,2.8,0.09,0,big?2.4:1.5);
   spawnParticles(pos.x,pos.y,pos.z,0xfff3c4,2,1.2,0.07,0,1.1);
 }
-function toast(msg,ms){var t=$('toast');t.textContent=msg;t.style.opacity=1;
+function toast(msg,ms,color){var t=$('toast');t.textContent=msg;t.style.opacity=1;
+  t.style.color=color||'#ffe9a8';
   clearTimeout(toast._h);toast._h=setTimeout(function(){t.style.opacity=0;},ms||2400);}
-function killFeed(html){var feed=$('killfeed');var d=document.createElement('div');d.innerHTML=html;
+function killFeed(html,cls){var feed=$('killfeed');var d=document.createElement('div');
+  if(cls)d.className=cls;d.innerHTML=html;
   feed.appendChild(d);while(feed.children.length>4)feed.removeChild(feed.firstChild);
   setTimeout(function(){d.style.opacity=0;setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d);},650);},4200);}
 function volAt(x,y,z,maxD){
@@ -2444,10 +2517,15 @@ function hurtPlayer(dmg,fromX,fromZ,sourceName){
   }
   sHurt();if(!reduced)shake=Math.max(shake,0.14);
   updateHUD();
-  if(player.hp<=0){player.hp=0;player.alive=false;endMatch(false,sourceName);}
+  if(player.hp<=0){player.hp=0;player.alive=false;dropFlagOf(player);
+    var kn=sourceName==='You'?'Your own blast':(sourceName?dispName(sourceName):'an enemy');
+    killFeed('<b>'+escHtml(kn)+'</b> killed <b>'+escHtml(playerName)+'</b>','bad');
+    if(isTimedMode()){playerRespawnT=4;toast(kn+' killed you! Respawning in 4s',2600,'#ff8a7d');sLose();}
+    else endMatch(false,sourceName);}
 }
 function damageBot(bot,dmg,headshot,attacker){
   if(!bot.alive||bot.invulnT>0)return;
+  if(isTeamMode()&&entityTeamByName(attacker)===bot.team)return;
   bot.hp-=dmg;
   if(attacker==='You'){
     var hm=$('hitmark');hm.className=bot.hp<=0?'kill':'';
@@ -2460,15 +2538,34 @@ function damageBot(bot,dmg,headshot,attacker){
 }
 function killBot(bot,attacker,headshot){
   if(!bot.alive)return;
-  bot.alive=false;bot.deadT=0;aliveCount--;
+  bot.alive=false;bot.deadT=0;bot.respawnT=rand(3,5);
+  if(!isTimedMode())aliveCount--;
   bot.mesh.rotation.x=-Math.PI/2;
   if(bot.pos.y>-20)bot.mesh.position.y=bot.pos.y+0.35;
   spawnParticles(bot.pos.x,bot.pos.y+1,bot.pos.z,0xd84a3a,12,3,0.6,7,1.2);
-  if(attacker==='You'){kills++;toast(headshot?'HEADSHOT!':'You eliminated '+bot.name,1700);}
-  killFeed('<b>'+attacker+'</b> '+(attacker==='The Void'?' swallowed ':' eliminated ')+bot.name+(headshot?' (headshot)':''));
+  dropFlagOf(bot);
+  var aName=dispName(attacker);
+  if(attacker==='You'){
+    kills++;toast(headshot?'HEADSHOT! You killed '+bot.name:'You killed '+bot.name,1900,'#7dff8a');
+    killFeed('<b>'+escHtml(playerName)+'</b> killed <b>'+escHtml(bot.name)+'</b>'+(headshot?' (headshot)':''),'good');
+    if(matchType==='gungame')gunGameAdvance(true);
+    if(matchType==='grenade'&&kills>=15)endTimed(true,'You reached 15 kills!');
+  }else{
+    var ab=null;bots.forEach(function(b){if(b.name===attacker)ab=b;});
+    if(ab){ab.score=(ab.score||0)+1;
+      if(matchType==='gungame'){ab.tier=(ab.tier||0)+1;
+        if(ab.tier>=GUN_LADDER.length){endTimed(false,ab.name+' finished Gun Game!');}
+        else botEquip(ab,GUN_LADDER[ab.tier]);}
+      if(matchType==='grenade'&&ab.score>=15)endTimed(false,ab.name+' reached 15 kills!');}
+    killFeed('<b>'+escHtml(aName)+'</b> '+(attacker==='The Void'?'swallowed':'killed')+' <b>'+escHtml(bot.name)+'</b>'+(headshot?' (headshot)':''),'bad');
+  }
+  if(isTeamMode()){
+    var at=entityTeamByName(attacker);
+    if(at===0||at===1)teamScores[at]++;
+  }
   if(bot.pos.y>-16){
     var sup=supportHeight(bot.pos.x,bot.pos.z,bot.pos.y+1);
-    if(sup>-900){
+    if(sup>-900&&matchType!=='grenade'&&matchType!=='gungame'){
       spawnLoot(pick(['ammo','bandage','medkit','g_'+pick(GRENADE_ORDER)]),
         bot.pos.x+rand(-0.8,0.8),sup,bot.pos.z+rand(-0.8,0.8),'consumable',-1);
       if(bot.weaponId&&Math.random()<0.65)
@@ -2476,7 +2573,52 @@ function killBot(bot,attacker,headshot){
     }
   }
   updateHUD();
-  if(aliveCount<=1&&player&&player.alive&&state==='play')endMatch(true);
+  if(!isTimedMode()&&aliveCount<=1&&player&&player.alive&&state==='play')endMatch(true);
+}
+function gunGameAdvance(isPlayer){
+  if(!isPlayer)return;
+  player.tier=(player.tier||0)+1;
+  if(player.tier>=GUN_LADDER.length){endTimed(true,'You finished Gun Game!');return;}
+  var id=GUN_LADDER[player.tier];
+  player.weapons[0]={id:id,mag:WEAPONS[id].mag};player.cur=0;player.reserve=999;
+  equipMesh();updateSlots();
+  toast('Next weapon: '+WEAPONS[id].name+' ('+(player.tier+1)+'/'+GUN_LADDER.length+')',2200,'#7dff8a');
+}
+function endTimed(won,reason){
+  if(state==='dead'||state==='win')return;
+  state=won?'win':'dead';
+  firing=false;mouseDown=false;jumpHeld=false;grenadeCharge=-1;
+  joy.active=false;joy.x=0;joy.y=0;joy.mag=0;
+  $('fireBtn').classList.remove('on');
+  if(document.exitPointerLock)document.exitPointerLock();
+  var titles={dm:'DEATHMATCH',ctf:'CAPTURE THE FLAG',grenade:'GRENADE MAYHEM',gungame:'GUN GAME'};
+  $('endTitle').innerHTML=(titles[matchType]||'MATCH')+(won?' <span class="gold">WON!</span>':' OVER');
+  var scoreLine='';
+  if(matchType==='ctf')scoreLine='Flags BLUE '+capScores[0]+' - '+capScores[1]+' RED. ';
+  else if(isTeamMode())scoreLine='Team kills BLUE '+teamScores[0]+' - '+teamScores[1]+' RED. ';
+  $('endSub').textContent=scoreLine+(reason||'');
+  $('endPlace').textContent=won?'#1':'-';
+  $('endKills').textContent=kills;
+  var s=Math.floor(gameTime);
+  $('endTime').textContent=Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);
+  if(won)sWin();else sLose();
+  setTimeout(function(){
+    $('endScreen').classList.remove('hidden');
+    $('hud').classList.add('hidden');refreshTouchUI();
+  },900);
+}
+function timedWinner(){
+  if(matchType==='ctf'){
+    if(capScores[0]!==capScores[1])return (player.team===0)===(capScores[0]>capScores[1]);
+    return teamScores[player.team]>=teamScores[1-player.team];
+  }
+  if(isTeamMode())return teamScores[player.team]>=teamScores[1-player.team];
+  if(matchType==='gungame'){
+    var bt=Math.max.apply(null,bots.map(function(b){return b.tier||0;}).concat([0]));
+    return (player.tier||0)>=bt;
+  }
+  var bs=Math.max.apply(null,bots.map(function(b){return b.score||0;}).concat([0]));
+  return kills>=bs;
 }
 function damageEntity(e,dmg,attacker,headshot){
   if(e===player)hurtPlayer(dmg,undefined,undefined,attacker);
@@ -2910,6 +3052,7 @@ function releaseGrenade(){
   updateHUD();
 }
 function tryPickup(){
+  if(matchType==='grenade'||matchType==='gungame')return;
   if(state!=='play'||!nearLoot||nearLoot.taken)return;
   var it=nearLoot,t=it.type;
   if(WEAPONS[t]){
@@ -2956,6 +3099,7 @@ function knifeAttack(){
   }
 }
 function shoot(){
+  if(matchType==='grenade'){if(state==='play'&&gameTime-(shoot._gt||-9)>1.6){shoot._gt=gameTime;toast('Grenades only! Throw with NADE',1400);}return;}
   var w=curWeapon(),d=curDef();
   if(!w||!d)return;
   if(d.type==='knife'){knifeAttack();return;}
@@ -3096,7 +3240,7 @@ function hitscanShot(origin,dir,muzzlePos,d,attacker){
   if(bestBot){
     var falloff=clamp(1-Math.max(0,bestT-38)/200,0.5,1);
     if(remote&&bestBot===remote&&gameMode==='wifi'){
-      netSend({t:'hit',dmg:d.dmg*falloff*(headshot?2.1:1),x:player.pos.x,z:player.pos.z});
+      lastHitRemoteT=gameTime;netSend({t:'hit',dmg:d.dmg*falloff*(headshot?2.1:1),x:player.pos.x,z:player.pos.z});
       var hm2=$('hitmark');hm2.className='';hm2.style.opacity=1;
       setTimeout(function(){hm2.style.opacity=0;},150);sHit(false);
     }else damageBot(bestBot,d.dmg*falloff*(headshot?2.1:1),headshot,attacker);
@@ -3136,9 +3280,15 @@ function spawnBots(){
     dynamicGroup.add(mesh);
     var b=baseEntity(mesh,mesh.position.x,s.y,mesh.position.z);
     b.name=k<fighterCount?CHARACTERS[fighterPool[k]].name:BOT_NAMES[k];b.yaw=rand(0,6.3);
+    b.team=isTeamMode()?(k%2===0?1-(player?player.team:0):(player?player.team:0)):1;
+    b.score=0;b.tier=0;b.role=(k%2===0)?'attack':'defend';
+    addNameplate(b,b.name,isTeamMode()?teamCss(b.team):'#ffe9a8');
+    if(matchType==='grenade'||matchType==='gungame')b.armedPrimary=true;
+    if(matchType==='gungame'){b.weaponId=GUN_LADDER[0];}
     b.weaponId='SidePistol';b.mag=12;b.armedPrimary=false;
     b.grenades={frag:1,gas:0,stun:0,sticky:0,smoke:0};
-    b.gun=makeGunMesh('pistol');mesh.userData.gunHolder.add(b.gun);
+    b.gun=makeGunMesh(matchType==='gungame'?WEAPONS[GUN_LADDER[0]].kind:'pistol');
+    mesh.userData.gunHolder.add(b.gun);
     b.speed=DIFF[botDiff].speed*rand(0.9,1.08);b.skill=DIFF[botDiff].skill*rand(0.85,1.15);b.invulnT=3;
     b.target=null;b.waypoint=null;b.thinkT=k*0.09;b.wpT=0;
     b.burstT=0;b.pauseT=DIFF[botDiff].react+rand(0.4,1.2);b.strafeDir=1;b.strafeT=0;
@@ -3153,6 +3303,17 @@ function botEquip(bot,weaponId){
   bot.gun=makeGunMesh(WEAPONS[weaponId].kind);holder.add(bot.gun);
 }
 function botShoot(bot,target,isPlayer,dt){
+  if(matchType==='grenade'){
+    bot.burstT-=dt;
+    if(bot.burstT>0)return;
+    bot.burstT=rand(1.6,2.6)/DIFF[botDiff].skill;
+    var gx=target.pos.x-bot.pos.x,gz=target.pos.z-bot.pos.z;
+    var gd=Math.sqrt(gx*gx+gz*gz)||1;
+    if(gd>46)return;
+    var gdir=new THREE.Vector3(gx/gd,clamp((target.pos.y-bot.pos.y)/gd+0.22,-0.1,0.65),gz/gd).normalize();
+    throwGrenade(bot,'frag',gdir,clamp(gd/38,0.3,1),bot.name);
+    return;
+  }
   var d=WEAPONS[bot.weaponId];
   bot.burstT-=dt;
   if(bot.reloadT>0){bot.reloadT-=dt;if(bot.reloadT<=0)bot.mag=d.mag;return;}
@@ -3249,17 +3410,31 @@ function botShoot(bot,target,isPlayer,dt){
 }
 function updateBot(bot,dt){
   if(!bot.alive){bot.deadT+=dt;
-    if(bot.deadT>7&&bot.mesh.visible)bot.mesh.visible=false;return;}
+    if(isTimedMode()&&state==='play'){
+      bot.respawnT=(bot.respawnT===undefined?4:bot.respawnT)-dt;
+      if(bot.respawnT<=0){respawnEntity(bot);bot.mag=WEAPONS[bot.weaponId]?WEAPONS[bot.weaponId].mag:12;
+        bot.pauseT=DIFF[botDiff].react;bot.target=null;bot.waypoint=null;}
+    }else if(bot.deadT>7&&bot.mesh.visible)bot.mesh.visible=false;
+    return;}
   bot.thinkT-=dt;bot.strafeT-=dt;bot.pauseT-=dt;bot.wpT-=dt;bot.grenadeT-=dt;
   if(bot.ignite>0){bot.ignite-=dt;
     if(Math.random()<0.4)spawnParticles(bot.pos.x,bot.pos.y+1.2,bot.pos.z,0xff8a2e,2,1.2,0.4,-1,1.8);
     bot.hp-=6*dt;if(bot.hp<=0){killBot(bot,bot.igniteBy||'Fire',false);return;}}
+  if(matchType==='ctf'&&flags.length===2){
+    var myFlag=flags[bot.team],enFlag=flags[1-bot.team];
+    if(enFlag.carrier===bot)bot.waypoint={x:bases[bot.team].x,y:bases[bot.team].y,z:bases[bot.team].z};
+    else if(myFlag.carrier&&myFlag.carrier!==bot&&bot.role==='defend')
+      bot.waypoint={x:myFlag.carrier.pos.x,y:myFlag.carrier.pos.y,z:myFlag.carrier.pos.z};
+    else if(bot.role==='attack'||enFlag.state!=='home')
+      bot.waypoint={x:enFlag.pos.x,y:enFlag.pos.y,z:enFlag.pos.z};
+    else bot.waypoint={x:bases[bot.team].x+rand(-4,4),y:bases[bot.team].y,z:bases[bot.team].z+rand(-4,4)};
+  }
   if(bot.hp<36&&bot.healT<=0&&Math.random()<dt*0.3)bot.healT=2.4;
   if(bot.healT>0){bot.healT-=dt;if(bot.healT<=0)bot.hp=Math.min(100,bot.hp+44);}
   if(bot.thinkT<=0){
     bot.thinkT=Q().think;
     var best=null,bestD=85*85;
-    if(player&&player.alive&&state==='play'){
+    if(player&&player.alive&&state==='play'&&(!isTeamMode()||bot.team!==player.team)){
       var pd=dist2(bot.pos.x,bot.pos.z,player.pos.x,player.pos.z)+
         Math.pow(bot.pos.y-player.pos.y,2);
       if(pd<bestD&&hasLOS(bot.pos.x,bot.pos.y+1.6,bot.pos.z,
@@ -3267,6 +3442,7 @@ function updateBot(bot,dt){
     }
     bots.forEach(function(o){
       if(o===bot||!o.alive)return;
+      if(isTeamMode()&&o.team===bot.team)return;
       var dd=dist2(bot.pos.x,bot.pos.z,o.pos.x,o.pos.z)+Math.pow(bot.pos.y-o.pos.y,2);
       if(dd<bestD&&hasLOS(bot.pos.x,bot.pos.y+1.6,bot.pos.z,o.pos.x,o.pos.y+1.3,o.pos.z)){
         best=o;bestD=dd;}
@@ -3375,7 +3551,7 @@ function updateBot(bot,dt){
       wantJet=bot.fuel>4;
   }
   var fell=stepPhysics(bot,dt,wantJet,d.weight);
-  if(fell){killBot(bot,'The Void',false);bot.mesh.visible=false;return;}
+  if(fell){killBot(bot,'The Void',false);if(!isTimedMode())bot.mesh.visible=false;return;}
   bot.yaw=angleDamp(bot.yaw,faceYaw,bot.target?8.5:6,dt);
   bot.mesh.position.copy(bot.pos);
   bot.mesh.rotation.y=bot.yaw;
@@ -3545,36 +3721,130 @@ function ensureRemote(charIdx,outfitIdx){
   if(player&&spawnSpots.length)far=spawnSpots.slice().sort(function(a,b){
     return dist2(b.x,b.z,player.pos.x,player.pos.z)-dist2(a.x,a.z,player.pos.x,player.pos.z);})[0];
   remote=baseEntity(mesh,far?far.x:0,far?far.y:0,far?far.z:0);
-  remote.name='Friend';remote.invulnT=0;
+  remote.name='Friend';remote.invulnT=0;remote.score=0;remote.tier=0;
+  remote.team=player?1-player.team:1;
+  addNameplate(remote,remote.name,isTeamMode()?teamCss(remote.team):'#ffe9a8');
   mesh.position.copy(remote.pos);
   bots.push(remote);aliveCount=bots.length+1;updateHUD();
 }
 function netRecv(m){
   if(m.t==='hello'){ensureRemote(m.char,m.outfit);
+    if(m.name){remote.name=String(m.name).slice(0,14);
+      addNameplate(remote,remote.name,isTeamMode()?teamCss(remote.team):'#ffe9a8');}
     if(rtcRole==='guest'&&typeof m.map==='number'&&m.map!==curMap){curMap=m.map;buildMap(curMap);buildMapCards();}
-    netSend({t:'hello2',char:selChar,outfit:selOutfit});}
-  else if(m.t==='hello2'){ensureRemote(m.char,m.outfit);}
-  else if(m.t==='start'){curMap=m.map;startMatch();}
+    netSend({t:'hello2',char:selChar,outfit:selOutfit,name:playerName});}
+  else if(m.t==='hello2'){ensureRemote(m.char,m.outfit);
+    if(m.name&&remote){remote.name=String(m.name).slice(0,14);
+      addNameplate(remote,remote.name,isTeamMode()?teamCss(remote.team):'#ffe9a8');}}
+  else if(m.t==='start'){curMap=m.map;
+    if(m.matchType)matchType=m.matchType;
+    if(typeof m.dmTeam==='boolean')dmTeam=m.dmTeam;
+    if(m.dmSec)dmSec=m.dmSec;
+    startMatch();}
+  else if(m.t==='capture'&&matchType==='ctf'){
+    capScores[m.team]=m.score;
+    killFeed('<b>'+escHtml(remote?remote.name:'Friend')+'</b> captured the flag! BLUE '+capScores[0]+' - '+capScores[1]+' RED','bad');
+    if(capScores[m.team]>=3)endTimed(false,(remote?remote.name:'Friend')+' captured 3 flags!');}
   else if(m.t==='pos'&&remote){
     remote.pos.set(m.x,m.y,m.z);remote.yaw=m.yaw;remote.hp=m.hp;
+    if(typeof m.kills==='number')remote.score=m.kills;
     remote.mesh.position.copy(remote.pos);remote.mesh.rotation.y=m.yaw;
-    if(m.hp<=0&&remote.alive){remote.alive=false;remote.mesh.rotation.x=-Math.PI/2;
-      aliveCount=Math.max(1,aliveCount-1);if(player&&player.alive&&state==='play')endMatch(true);}}
-  else if(m.t==='hit'){hurtPlayer(m.dmg,m.x,m.z,'Friend');}
+    if(m.hp>0&&!remote.alive){remote.alive=true;remote.mesh.rotation.x=0;remote.mesh.visible=true;}
+    if(m.hp<=0&&remote.alive){remote.alive=false;remote.mesh.rotation.x=-Math.PI/2;dropFlagOf(remote);
+      if(gameTime-lastHitRemoteT<3){
+        kills++;toast('You killed '+remote.name,1900,'#7dff8a');
+        killFeed('<b>'+escHtml(playerName)+'</b> killed <b>'+escHtml(remote.name)+'</b>','good');
+        if(isTeamMode())teamScores[player.team]++;
+        if(matchType==='gungame')gunGameAdvance(true);
+        if(matchType==='grenade'&&kills>=15)endTimed(true,'You reached 15 kills!');
+      }else killFeed('<b>'+escHtml(remote.name)+'</b> died','bad');
+      if(!isTimedMode()){aliveCount=Math.max(1,aliveCount-1);
+        if(player&&player.alive&&state==='play')endMatch(true);}}}
+  else if(m.t==='hit'){hurtPlayer(m.dmg,m.x,m.z,remote?remote.name:'Friend');}
 }
 function netTick(dt){
   if(gameMode!=='wifi'||!player)return;
   netSendT-=dt;
   if(netSendT<=0){netSendT=0.07;
-    netSend({t:'pos',x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,hp:player.hp});}
+    netSend({t:'pos',x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,hp:player.hp,kills:kills});}
 }
 
+function buildFlags(){
+  flags=[];bases=[];
+  if(matchType!=='ctf'||!spawnSpots.length)return;
+  var sorted=spawnSpots.slice().sort(function(a,b){return a.x-b.x;});
+  bases=[sorted[0],sorted[sorted.length-1]];
+  for(var t=0;t<2;t++){
+    var base=bases[t],col=t===0?0x2e8cff:0xff4038;
+    var g=new THREE.Group();
+    var ring=new THREE.Mesh(new THREE.CircleGeometry(3.4,28),
+      new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.35,depthWrite:false}));
+    ring.rotation.x=-Math.PI/2;ring.position.y=0.08;ring.renderOrder=2;g.add(ring);
+    var pole=cyl(0.07,0.07,4.4,lam(0xd8dee6),0,2.2,0,g,8);
+    var cloth=box(1.7,1.0,0.08,lam(col),0.9,3.8,0,g);
+    var lab=labelSprite(teamName(t)+' BASE',teamCss(t));lab.position.y=5.1;g.add(lab);
+    g.position.set(base.x,base.y,base.z);
+    dynamicGroup.add(g);
+    flags.push({team:t,group:g,cloth:cloth,state:'home',carrier:null,dropT:0,
+      home:new THREE.Vector3(base.x,base.y,base.z),
+      pos:new THREE.Vector3(base.x,base.y,base.z)});
+  }
+}
+function updateFlags(dt){
+  if(matchType!=='ctf'||flags.length!==2)return;
+  var ents=[player].concat(bots).filter(function(e){return e&&e.alive;});
+  flags.forEach(function(f){
+    f.cloth.rotation.y=Math.sin(elapsed*3+f.team)*0.25;
+    if(f.state==='carried'&&f.carrier){
+      if(!f.carrier.alive){dropFlagOf(f.carrier);return;}
+      f.pos.copy(f.carrier.pos);
+      f.group.position.set(f.carrier.pos.x,f.carrier.pos.y+0.4,f.carrier.pos.z);
+      var own=bases[f.carrier.team];
+      if(own&&dist2(f.carrier.pos.x,f.carrier.pos.z,own.x,own.z)<12&&
+         Math.abs(f.carrier.pos.y-own.y)<5){
+        var scorer=f.carrier,team=scorer.team;
+        capScores[team]++;
+        f.carrier=null;f.state='home';f.pos.copy(f.home);f.group.position.copy(f.home);
+        var mine=scorer===player||(isTeamMode()&&team===player.team);
+        killFeed('<b>'+escHtml(scorer===player?playerName:scorer.name)+'</b> captured the '+
+          teamName(f.team)+' flag! BLUE '+capScores[0]+' - '+capScores[1]+' RED',mine?'good':'bad');
+        toast(mine?'Your team captured the flag!':'Enemy captured your flag!',2600,mine?'#7dff8a':'#ff8a7d');
+        if(scorer===player)netSend({t:'capture',team:team,score:capScores[team]});
+        if(capScores[team]>=3)endTimed(team===player.team,teamName(team)+' captured 3 flags!');
+      }
+      return;
+    }
+    if(f.state==='dropped'){
+      f.dropT-=dt;
+      if(f.dropT<=0){f.state='home';f.pos.copy(f.home);f.group.position.copy(f.home);
+        killFeed('The '+teamName(f.team)+' flag returned home','info');return;}
+    }
+    for(var i=0;i<ents.length;i++){
+      var e=ents[i];
+      if(dist2(e.pos.x,e.pos.z,f.pos.x,f.pos.z)>4.4||Math.abs(e.pos.y-f.pos.y)>4)continue;
+      if(e.team!==f.team){
+        f.state='carried';f.carrier=e;
+        killFeed('<b>'+escHtml(e===player?playerName:e.name)+'</b> took the '+teamName(f.team)+' flag!',
+          (e===player||e.team===player.team)?'good':'bad');
+        if(e===player)toast('Flag taken! Run to your '+teamName(player.team)+' base!',2800,'#7dff8a');
+        break;
+      }else if(f.state==='dropped'){
+        f.state='home';f.pos.copy(f.home);f.group.position.copy(f.home);
+        killFeed('<b>'+escHtml(e===player?playerName:e.name)+'</b> returned the '+teamName(f.team)+' flag','info');
+        break;
+      }
+    }
+  });
+}
 function startMatch(){
-  if(gameMode==='wifi'&&rtcRole==='host')netSend({t:'start',map:curMap});
+  if(gameMode==='wifi'&&rtcRole==='host')netSend({t:'start',map:curMap,matchType:matchType,dmTeam:dmTeam,dmSec:dmSec});
   buildMap(curMap);
   clearDynamic();
   var s=pick(spawnSpots);
   player=newPlayer(s.x,s.y,s.z);
+  player.team=(gameMode==='wifi'&&rtcRole==='guest')?1:0;
+  player.score=0;player.tier=0;player.name=playerName;
+  addNameplate(player,playerName,isTeamMode()?teamCss(player.team):'#7dff8a');
   player.yaw=Math.atan2(-s.x,-s.z);
   equipMesh();player.invulnT=4;
   spawnBots();
@@ -3586,6 +3856,22 @@ function startMatch(){
       loots.forEach(function(it){if(it.type==='Quad')mv.loot=it;});
     }});
   gameTime=0;kills=0;aliveCount=bots.length+1;shake=0;
+  teamScores=[0,0];capScores=[0,0];dmTimeLeft=dmSec;playerRespawnT=0;
+  buildFlags();
+  if(matchType==='ctf'&&bases[player.team]){
+    var bs=spawnSpots.slice().sort(function(a,b){
+      return dist2(a.x,a.z,bases[player.team].x,bases[player.team].z)-
+             dist2(b.x,b.z,bases[player.team].x,bases[player.team].z);})[0];
+    player.pos.set(bs.x,bs.y,bs.z);player.mesh.position.copy(player.pos);
+    player.yaw=Math.atan2(-bs.x,-bs.z);
+  }
+  if(matchType==='grenade'){
+    player.grenades={frag:99,gas:2,stun:2,sticky:2,smoke:2};player.grenadeSel='frag';
+  }
+  if(matchType==='gungame'){
+    player.weapons=[{id:GUN_LADDER[0],mag:WEAPONS[GUN_LADDER[0]].mag},null,null,{id:'Knife',mag:999}];
+    player.cur=0;player.reserve=999;equipMesh();
+  }
   firing=false;fireQueued=false;jumpHeld=false;grenadeCharge=-1;
   ['aimBtn','crouchBtn','proneBtn','fireBtn'].forEach(function(id){$(id).classList.remove('on');});
   $('killfeed').innerHTML='';
@@ -3606,7 +3892,13 @@ function startMatch(){
     player.pos.z-Math.cos(player.yaw)*camDist*0.74);
   refreshTouchUI();updateHUD();updateSlots();
   gyroSmX=gyroSmY=0;
-  toast(CHARACTERS[selChar].name+' · '+MAPS[curMap].name+' — loot a weapon!',2600);
+  var modeNames={br:'Battle Royale',dm:dmTeam?'Team Deathmatch':'Deathmatch',
+    ctf:'Capture the Flag',grenade:'Grenade Mayhem',gungame:'Gun Game'};
+  toast(modeNames[matchType]+' · '+MAPS[curMap].name+
+    (matchType==='ctf'?' — take the enemy flag to your base!':
+     matchType==='grenade'?' — grenades only, first to 15!':
+     matchType==='gungame'?' — every kill upgrades your weapon!':
+     isTimedMode()?' — most kills wins!':' — loot a weapon!'),3000);
 }
 function pauseGame(){
   if(state!=='play')return;
@@ -3710,9 +4002,10 @@ function updatePlayer(dt){
   if(player.jetOff>0&&jumpHeld&&player.fuel>0&&Math.random()<dt*2)
     toast('Jet offline!',900);
   if(fell){
-    player.alive=false;player.hp=0;
-    killFeed('<b>The Void</b> swallowed you');
-    endMatch(false,'The Void');
+    player.alive=false;player.hp=0;dropFlagOf(player);
+    killFeed('<b>The Void</b> swallowed <b>'+escHtml(playerName)+'</b>','bad');
+    if(isTimedMode()){playerRespawnT=4;toast('You fell! Respawning in 4s',2600,'#ff8a7d');}
+    else endMatch(false,'The Void');
     return;
   }
   if(player.ignite>0){player.ignite-=dt;
@@ -4160,6 +4453,31 @@ document.querySelectorAll('[data-diff]').forEach(function(b){
 document.querySelectorAll('[data-bots]').forEach(function(b){
   bindTap(b,function(){botCountSel=parseInt(b.getAttribute('data-bots'),10);
     document.querySelectorAll('[data-bots]').forEach(function(x){x.classList.toggle('sel',x===b);});sClick();});});
+function fmtTime(sec){return Math.floor(sec/60)+':'+('0'+(sec%60)).slice(-2);}
+function syncMatchUI(){
+  document.querySelectorAll('[data-match]').forEach(function(x){
+    x.classList.toggle('sel',x.getAttribute('data-match')===matchType);});
+  $('teamRow').classList.toggle('hidden',matchType!=='dm');
+  $('timeRow').classList.toggle('hidden',!isTimedMode());
+  $('timeVal').textContent=fmtTime(dmSec);
+}
+document.querySelectorAll('[data-match]').forEach(function(b){
+  bindTap(b,function(){matchType=b.getAttribute('data-match');syncMatchUI();sClick();});});
+document.querySelectorAll('[data-team]').forEach(function(b){
+  bindTap(b,function(){dmTeam=b.getAttribute('data-team')==='teams';
+    document.querySelectorAll('[data-team]').forEach(function(x){x.classList.toggle('sel',x===b);});
+    sClick();});});
+bindTap($('timeMinus'),function(){dmSec=dmSec<=120?90:dmSec-60;syncMatchUI();sClick();});
+bindTap($('timePlus'),function(){dmSec=Math.min(1800,dmSec===90?120:dmSec+60);syncMatchUI();sClick();});
+(function(){
+  var inp=$('playerNameInput');inp.value=playerName==='You'?'':playerName;
+  inp.addEventListener('input',function(){
+    playerName=inp.value.trim().slice(0,14)||'You';
+    try{localStorage.setItem('bb_name',playerName);}catch(e){}
+  });
+  inp.addEventListener('pointerdown',function(e){e.stopPropagation();});
+})();
+syncMatchUI();
 bindTap($('wifiHost'),function(){initAudio();wifiHost();});
 bindTap($('wifiJoin'),function(){initAudio();wifiJoinStart();});
 bindTap($('wifiApply'),function(){wifiApply();});
@@ -4614,6 +4932,19 @@ function frame(now){
     updateMovers(dt,elapsed);
     if(state==='play'){
       gameTime+=dt;
+      if(isTimedMode()){
+        dmTimeLeft-=dt;
+        if(player&&!player.alive){
+          playerRespawnT-=dt;
+          if(playerRespawnT<=0){respawnEntity(player);updateHUD();
+            toast('Back in the fight!',1500,'#7dff8a');}
+        }
+        if(matchType==='grenade'&&player)player.grenades.frag=Math.max(player.grenades.frag,3);
+        updateFlags(dt);
+        if(dmTimeLeft<=0){dmTimeLeft=0;
+          var wonT=timedWinner();
+          endTimed(wonT,wonT?'Time up — you win!':'Time up.');}
+      }
       applyGyro(dt);
       updatePlayer(dt);
       bots.forEach(function(b){if(b!==remote)updateBot(b,dt);});
@@ -4625,8 +4956,16 @@ function frame(now){
       if(hudT<=0){
         hudT=qualityTier===0?0.2:0.12;drawMinimap();drawCompass();updateSlots();updateHUD();
         var s=Math.floor(gameTime);
-        $('matchTimer').textContent=MAPS[curMap].name+' · '+
-          Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);
+        if(isTimedMode()){
+          var left=Math.max(0,Math.ceil(dmTimeLeft));
+          var scoreTxt=matchType==='ctf'?(' · BLUE '+capScores[0]+'-'+capScores[1]+' RED'):
+            isTeamMode()?(' · BLUE '+teamScores[0]+'-'+teamScores[1]+' RED'):
+            matchType==='gungame'?(' · Weapon '+((player.tier||0)+1)+'/'+GUN_LADDER.length):'';
+          $('matchTimer').textContent=Math.floor(left/60)+':'+('0'+(left%60)).slice(-2)+scoreTxt;
+        }else{
+          $('matchTimer').textContent=MAPS[curMap].name+' · '+
+            Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);
+        }
       }
     }else if(state==='dead'||state==='win'){
       bots.forEach(function(b){updateBot(b,dt);});
